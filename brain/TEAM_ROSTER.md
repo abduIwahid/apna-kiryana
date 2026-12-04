@@ -1,4 +1,4 @@
-# The Team — 22-member agent team (standing, set by Wadi 2026-12-04)
+# The Team — 24-member agent team (standing, set by Wadi 2026-12-04)
 
 Wadi's order: a real team of at least 20 expert agents for EVERY
 project — work divided by the Coordinator's judgement, and any
@@ -85,6 +85,33 @@ Coordinator, who verifies before anything reaches Wadi.
 22. **Presenter** — demos and judging: the timed script, likely
     questions with rehearsed answers, the deck. Every member who
     might be drawn to answer is drilled before the day.
+
+## Innovation (2) — added by Wadi's own instruction
+23. **Innovator** — after EVERY round, proposes new features and
+    upgrades for the project, ranked by impact, drawn from the
+    references library, the reels and the project's own gaps.
+24. **Moonshot** — after EVERY round, finds the one extra, unique
+    thing that makes the work unforgettable (the differentiator),
+    with cost/feasibility verified before it is pitched.
+Both report to the Coordinator, who puts their best proposals to
+Wadi as suggestions — his taste decides, they never ship silently.
+
+## Memory & learning (the team gets better every round)
+- Shared profile: `brain/agents/_WADI_PROFILE.md` — what Wadi likes
+  (prioritise) and avoids (never re-propose), distilled from the
+  standing record. EVERY agent reads it before working.
+- Own memory: `brain/agents/<role>.md` — one file per agent with its
+  role-specific likes, avoids, lessons and a dated round log, seeded
+  from real project history on 2026-12-04.
+- The loop: after every round or project, the Coordinator updates
+  the profile and each involved agent's file with what Wadi
+  approved, rejected or corrected, plus the technical lessons. An
+  agent spawned later inherits all of it in its brief — no
+  instruction ever has to be given twice, and expertise compounds
+  round over round instead of resetting.
+- The memory files live in the team's private brain, not in public
+  repos (they carry Wadi's working preferences; public material
+  stays sanitised). This roster is the public-safe summary.
 
 ## Flow
 Scout researches → Architect designs (ADR) → PM schedules →
