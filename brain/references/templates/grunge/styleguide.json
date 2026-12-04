@@ -1,0 +1,315 @@
+{
+ "status": "ok",
+ "finalDOMState": "loaded",
+ "domain": "preview.themewagon.com",
+ "styleguide": {
+  "mode": "light",
+  "colors": {
+   "accent": "#000000",
+   "background": "#ffffff",
+   "text": "#000000"
+  },
+  "typography": {
+   "headings": {
+    "h1": {
+     "fontFamily": "Road Rage-adadb304da7591b1",
+     "fontSize": "216px",
+     "fontWeight": 400,
+     "lineHeight": "216px",
+     "letterSpacing": "-5.4px",
+     "fontFallbacks": [
+      "Road Rage-adadb304da7591b1",
+      "Road Rage-adadb304da7591b1 fallback: BlinkMacSystemFont",
+      "Road Rage-adadb304da7591b1 fallback: Segoe UI",
+      "Road Rage-adadb304da7591b1 fallback: Roboto",
+      "Road Rage-adadb304da7591b1 fallback: Helvetica Neue",
+      "Road Rage-adadb304da7591b1 fallback: Arial",
+      "system-ui"
+     ]
+    },
+    "h2": {
+     "fontFamily": "Road Rage-adadb304da7591b1",
+     "fontSize": "142px",
+     "fontWeight": 400,
+     "lineHeight": "170px",
+     "letterSpacing": "-3.2px",
+     "fontFallbacks": [
+      "Road Rage-adadb304da7591b1",
+      "Road Rage-adadb304da7591b1 fallback: BlinkMacSystemFont",
+      "Road Rage-adadb304da7591b1 fallback: Segoe UI",
+      "Road Rage-adadb304da7591b1 fallback: Roboto",
+      "Road Rage-adadb304da7591b1 fallback: Helvetica Neue",
+      "Road Rage-adadb304da7591b1 fallback: Arial",
+      "system-ui"
+     ]
+    },
+    "h3": {
+     "fontFamily": "Road Rage-adadb304da7591b1",
+     "fontSize": "93px",
+     "fontWeight": 400,
+     "lineHeight": "112px",
+     "letterSpacing": "-1.2px",
+     "fontFallbacks": [
+      "Road Rage-adadb304da7591b1",
+      "Road Rage-adadb304da7591b1 fallback: BlinkMacSystemFont",
+      "Road Rage-adadb304da7591b1 fallback: Segoe UI",
+      "Road Rage-adadb304da7591b1 fallback: Roboto",
+      "Road Rage-adadb304da7591b1 fallback: Helvetica Neue",
+      "Road Rage-adadb304da7591b1 fallback: Arial",
+      "system-ui"
+     ]
+    },
+    "h4": {
+     "fontFamily": "ui-sans-serif",
+     "fontSize": "61px",
+     "fontWeight": 400,
+     "lineHeight": "73px",
+     "letterSpacing": "0px",
+     "fontFallbacks": [
+      "ui-sans-serif",
+      "system-ui",
+      "sans-serif",
+      "Apple Color Emoji",
+      "Segoe UI Emoji",
+      "Segoe UI Symbol",
+      "Noto Color Emoji"
+     ]
+    }
+   },
+   "p": {
+    "fontFamily": "Road Rage-adadb304da7591b1",
+    "fontSize": "40px",
+    "fontWeight": 400,
+    "lineHeight": "60px",
+    "letterSpacing": "0px",
+    "fontFallbacks": [
+     "Road Rage-adadb304da7591b1",
+     "Road Rage-adadb304da7591b1 fallback: BlinkMacSystemFont",
+     "Road Rage-adadb304da7591b1 fallback: Segoe UI",
+     "Road Rage-adadb304da7591b1 fallback: Roboto",
+     "Road Rage-adadb304da7591b1 fallback: Helvetica Neue",
+     "Road Rage-adadb304da7591b1 fallback: Arial",
+     "system-ui"
+    ]
+   }
+  },
+  "elementSpacing": {
+   "xs": "16px",
+   "sm": "24px",
+   "md": "106px",
+   "lg": "128px",
+   "xl": "184px"
+  },
+  "shadows": {
+   "sm": "none",
+   "md": "none",
+   "lg": "none",
+   "xl": "none",
+   "inner": "none"
+  },
+  "components": {
+   "button": {
+    "primary": {
+     "borderRadius": "4px",
+     "borderWidth": "2px",
+     "borderStyle": "solid",
+     "padding": "8px 16px",
+     "fontSize": "16px",
+     "fontWeight": 400,
+     "minWidth": "120px",
+     "minHeight": "56px",
+     "textDecoration": "none",
+     "boxShadow": "none",
+     "backgroundColor": "#000000",
+     "color": "#ffffff",
+     "borderColor": "transparent",
+     "fontFamily": "ui-sans-serif",
+     "fontFallbacks": [
+      "ui-sans-serif",
+      "system-ui",
+      "sans-serif",
+      "Apple Color Emoji",
+      "Segoe UI Emoji",
+      "Segoe UI Symbol",
+      "Noto Color Emoji"
+     ],
+     "css": "box-sizing: border-box; display: inline-block; min-width: 120px; min-height: 56px; background-color: #000000; color: #ffffff; border: 2px solid transparent; border-radius: 4px; padding: 8px 16px; font-size: 16px; font-weight: 400; font-family: ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"; text-decoration: none;"
+    },
+    "secondary": {
+     "backgroundColor": "transparent",
+     "color": "#f8f8f8",
+     "borderColor": "#f8f8f8",
+     "borderRadius": "0px",
+     "borderWidth": "2px",
+     "borderStyle": "solid",
+     "padding": "8px 16px",
+     "fontSize": "16px",
+     "fontWeight": 400,
+     "minWidth": "120px",
+     "minHeight": "56px",
+     "textDecoration": "none",
+     "boxShadow": "none",
+     "fontFamily": "Road Rage-adadb304da7591b1",
+     "fontFallbacks": [
+      "Road Rage-adadb304da7591b1",
+      "Road Rage-adadb304da7591b1 fallback: BlinkMacSystemFont",
+      "Road Rage-adadb304da7591b1 fallback: Segoe UI",
+      "Road Rage-adadb304da7591b1 fallback: Roboto",
+      "Road Rage-adadb304da7591b1 fallback: Helvetica Neue",
+      "Road Rage-adadb304da7591b1 fallback: Arial",
+      "system-ui"
+     ],
+     "css": "box-sizing: border-box; display: inline-block; min-width: 120px; min-height: 56px; background-color: transparent; color: #f8f8f8; border: 2px solid #f8f8f8; border-radius: 0px; padding: 8px 16px; font-size: 16px; font-weight: 400; font-family: \"Road Rage-adadb304da7591b1\", \"Road Rage-adadb304da7591b1 fallback: BlinkMacSystemFont\", \"Road Rage-adadb304da7591b1 fallback: Segoe UI\", \"Road Rage-adadb304da7591b1 fallback: Roboto\", \"Road Rage-adadb304da7591b1 fallback: Helvetica Neue\", \"Road Rage-adadb304da7591b1 fallback: Arial\", system-ui; text-decoration: none;"
+    },
+    "link": {
+     "borderRadius": "0px",
+     "borderWidth": "0px",
+     "borderStyle": "none",
+     "padding": "0px",
+     "fontSize": "16px",
+     "fontWeight": 400,
+     "minWidth": "0px",
+     "minHeight": "0px",
+     "textDecoration": "underline",
+     "boxShadow": "none",
+     "backgroundColor": "transparent",
+     "color": "#000000",
+     "borderColor": "transparent",
+     "fontFamily": "ui-sans-serif",
+     "fontFallbacks": [
+      "ui-sans-serif",
+      "system-ui",
+      "sans-serif",
+      "Apple Color Emoji",
+      "Segoe UI Emoji",
+      "Segoe UI Symbol",
+      "Noto Color Emoji"
+     ],
+     "css": "color: #000000; font-size: 16px; font-weight: 400; font-family: ui-sans-serif, system-ui, sans-serif, \"Apple Color Emoji\", \"Segoe UI Emoji\", \"Segoe UI Symbol\", \"Noto Color Emoji\"; text-decoration: underline;"
+    }
+   },
+   "card": {
+    "backgroundColor": "#ffffff",
+    "borderColor": "#e5e7eb",
+    "borderRadius": "8px",
+    "borderWidth": "1px",
+    "borderStyle": "solid",
+    "padding": "16px",
+    "boxShadow": "none",
+    "textColor": "#000000",
+    "css": "background-color: #ffffff; color: #000000; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px;"
+   }
+  },
+  "fontLinks": {
+   "Road Rage-adadb304da7591b1": {
+    "type": "custom",
+    "files": {
+     "400": "https://media.brand.dev/fonts/fd99557f0abaa14ffdee0affda1bd8b1728c0fccbf1e5a2871c3d957f43ffb8c.woff2"
+    },
+    "faces": [
+     {
+      "url": "https://media.brand.dev/fonts/fd99557f0abaa14ffdee0affda1bd8b1728c0fccbf1e5a2871c3d957f43ffb8c.woff2",
+      "style": "normal",
+      "weight": "400",
+      "unicodeRange": "U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+304, U+308, U+329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD"
+     }
+    ],
+    "displayName": "Road Rage"
+   },
+   "Noto Color Emoji": {
+    "type": "google",
+    "displayName": "Noto Color Emoji",
+    "files": {
+     "400": "https://fonts.gstatic.com/s/notocoloremoji/v50/Yq6P-KqIXTD0t4D9z1ESnKM3-HpFab5s79iz64w.ttf"
+    },
+    "faces": [
+     {
+      "url": "https://fonts.gstatic.com/s/notocoloremoji/v50/Yq6P-KqIXTD0t4D9z1ESnKM3-HpFab5s79iz64w.ttf",
+      "style": "normal",
+      "weight": "400"
+     }
+    ],
+    "category": "sans-serif"
+   },
+   "JetBrains Mono-49ca4bc8da77416e": {
+    "type": "custom",
+    "files": {
+     "400": "https://media.brand.dev/fonts/14425ba9c695763c1547f48a206b7aa60350a33ae23de09f0407877f3fcd89eb.woff2",
+     "500": "https://media.brand.dev/fonts/cb182feeed4d798ff6961d3c79f7026279448fca0676438aaecb21f3fc39553a.woff2",
+     "600": "https://media.brand.dev/fonts/400c6bfda18d5d14acad1c15d6dcb9f8e13c015e7286317e0b9a482539bef147.woff2",
+     "700": "https://media.brand.dev/fonts/d0d4e818808f2a0ba39b2b09d1989366f63494e295f003c7ef436697378507e8.woff2",
+     "800": "https://media.brand.dev/fonts/237d0cbcf1aacd607e07f610d79cbc880edbffcc99ebcf417c502f8fa873ee53.woff2"
+    },
+    "faces": [
+     {
+      "url": "https://media.brand.dev/fonts/14425ba9c695763c1547f48a206b7aa60350a33ae23de09f0407877f3fcd89eb.woff2",
+      "style": "normal",
+      "weight": "400",
+      "unicodeRange": "U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+304, U+308, U+329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD"
+     },
+     {
+      "url": "https://media.brand.dev/fonts/cb182feeed4d798ff6961d3c79f7026279448fca0676438aaecb21f3fc39553a.woff2",
+      "style": "normal",
+      "weight": "500",
+      "unicodeRange": "U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+304, U+308, U+329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD"
+     },
+     {
+      "url": "https://media.brand.dev/fonts/400c6bfda18d5d14acad1c15d6dcb9f8e13c015e7286317e0b9a482539bef147.woff2",
+      "style": "normal",
+      "weight": "600",
+      "unicodeRange": "U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+304, U+308, U+329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD"
+     },
+     {
+      "url": "https://media.brand.dev/fonts/d0d4e818808f2a0ba39b2b09d1989366f63494e295f003c7ef436697378507e8.woff2",
+      "style": "normal",
+      "weight": "700",
+      "unicodeRange": "U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+304, U+308, U+329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD"
+     },
+     {
+      "url": "https://media.brand.dev/fonts/237d0cbcf1aacd607e07f610d79cbc880edbffcc99ebcf417c502f8fa873ee53.woff2",
+      "style": "normal",
+      "weight": "800",
+      "unicodeRange": "U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+304, U+308, U+329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD"
+     },
+     {
+      "url": "https://media.brand.dev/fonts/87ddac4a62229787528cf4ac3fa58137b62a9aec364c44fc0f40470bcda9efba.woff2",
+      "style": "italic",
+      "weight": "400",
+      "unicodeRange": "U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+304, U+308, U+329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD"
+     },
+     {
+      "url": "https://media.brand.dev/fonts/8c2b903e070e5af56ba45a1c1ed8cfbb1be556ae115ede519acf363b63473dbb.woff2",
+      "style": "italic",
+      "weight": "500",
+      "unicodeRange": "U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+304, U+308, U+329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD"
+     },
+     {
+      "url": "https://media.brand.dev/fonts/a4b71abccfd3a61dfcd42b72ae3fee9d47bcf5e656bedd5bf51ad5b9001ecc50.woff2",
+      "style": "italic",
+      "weight": "600",
+      "unicodeRange": "U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+304, U+308, U+329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD"
+     },
+     {
+      "url": "https://media.brand.dev/fonts/2cd42fe8f872ef7e06156fe04338b23fc4ec532e66450c8e931db43473c0306c.woff2",
+      "style": "italic",
+      "weight": "700",
+      "unicodeRange": "U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+304, U+308, U+329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD"
+     },
+     {
+      "url": "https://media.brand.dev/fonts/82f17477d9e417911a9dc149916fe4af406fc6e51ede25c00858b9c618dda4be.woff2",
+      "style": "italic",
+      "weight": "800",
+      "unicodeRange": "U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+304, U+308, U+329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD"
+     }
+    ],
+    "displayName": "Jet Brains Mono"
+   }
+  }
+ },
+ "code": 200,
+ "cache_metadata": {
+  "status": "miss",
+  "age_ms": 0
+ },
+ "request_id": "d8645529-84e5-4555-84f9-e6889b8ff158"
+}
