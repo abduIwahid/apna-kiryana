@@ -1,0 +1,9 @@
+.env
+*.env
+state.json
+output/
+__pycache__/
+node_modules/
+.next/
+.vercel
+*.log
