@@ -6,6 +6,82 @@
        {"sku": "RICE-01", "qty": 2, "unit": "kg"},
        {"sku": "MILK-01", "qty": 1, "unit": "pack"}
      ]},
-     "usual": ["RICE-01", "MILK-01"]}
+     "usual": ["RICE-01", "MILK-01"]},
+    {"phone": "+92-321-4567823", "name": "Muhammad Imran", "type": "household",
+     "credit_limit": 5000, "credit_balance": 0,
+     "last_order": {"days_ago": 2, "lines": [
+       {"sku": "SUG-01", "qty": 3, "unit": "kg"},
+       {"sku": "EGG-01", "qty": 1, "unit": "dozen"},
+       {"sku": "MILK-01", "qty": 2, "unit": "pack"}
+     ]},
+     "usual": ["SUG-01", "EGG-01", "MILK-01"]},
+    {"phone": "+92-333-9871234", "name": "Fatima Noor", "type": "household",
+     "credit_limit": 3000, "credit_balance": 850,
+     "last_order": {"days_ago": 5, "lines": [
+       {"sku": "RICE-02", "qty": 3, "unit": "kg"},
+       {"sku": "MILK-02", "qty": 2, "unit": "pack"}
+     ]},
+     "usual": ["RICE-02", "MILK-02"]},
+    {"phone": "+92-300-7654321", "name": "Haji Abdul Rasheed", "type": "household",
+     "credit_limit": 8000, "credit_balance": 2400,
+     "last_order": {"days_ago": 4, "lines": [
+       {"sku": "RICE-01", "qty": 5, "unit": "kg"},
+       {"sku": "SUG-01", "qty": 5, "unit": "kg"},
+       {"sku": "EGG-01", "qty": 2, "unit": "dozen"}
+     ]},
+     "usual": ["RICE-01", "SUG-01", "EGG-01"]},
+    {"phone": "+92-345-1122334", "name": "Shazia Bibi", "type": "household",
+     "credit_limit": 4000, "credit_balance": 0,
+     "last_order": {"days_ago": 1, "lines": [
+       {"sku": "MILK-01", "qty": 3, "unit": "pack"},
+       {"sku": "EGG-01", "qty": 1, "unit": "dozen"},
+       {"sku": "SUG-01", "qty": 2, "unit": "kg"}
+     ]},
+     "usual": ["MILK-01", "EGG-01", "SUG-01"]},
+    {"phone": "+92-312-6677889", "name": "Bilal Ahmed", "type": "household",
+     "credit_limit": 6000, "credit_balance": 1750,
+     "last_order": {"days_ago": 6, "lines": [
+       {"sku": "RICE-01", "qty": 4, "unit": "kg"},
+       {"sku": "MILK-01", "qty": 4, "unit": "pack"},
+       {"sku": "EGG-01", "qty": 2, "unit": "dozen"}
+     ]},
+     "usual": ["RICE-01", "MILK-01", "EGG-01"]},
+    {"phone": "+92-301-2233445", "name": "Ustad Rahim Din", "type": "dhaba",
+     "credit_limit": 40000, "credit_balance": 18500,
+     "last_order": {"days_ago": 2, "lines": [
+       {"sku": "SUG-01", "qty": 30, "unit": "kg"},
+       {"sku": "RICE-02", "qty": 15, "unit": "kg"},
+       {"sku": "EGG-01", "qty": 6, "unit": "dozen"},
+       {"sku": "MILK-02", "qty": 10, "unit": "pack"}
+     ]},
+     "usual": ["SUG-01", "RICE-02", "EGG-01"]},
+    {"phone": "+92-322-3344556", "name": "Naveed Akhtar", "type": "hotel",
+     "credit_limit": 60000, "credit_balance": 27000,
+     "last_order": {"days_ago": 3, "lines": [
+       {"sku": "RICE-01", "qty": 12, "unit": "kg"},
+       {"sku": "MILK-01", "qty": 12, "unit": "pack"},
+       {"sku": "EGG-01", "qty": 4, "unit": "dozen"},
+       {"sku": "SUG-01", "qty": 10, "unit": "kg"}
+     ]},
+     "usual": ["RICE-01", "MILK-01", "EGG-01"]},
+    {"phone": "+92-333-5566778", "name": "Ghulam Abbas", "type": "bakery",
+     "credit_limit": 25000, "credit_balance": 9200,
+     "last_order": {"days_ago": 1, "lines": [
+       {"sku": "EGG-01", "qty": 8, "unit": "dozen"},
+       {"sku": "SUG-01", "qty": 15, "unit": "kg"},
+       {"sku": "MILK-02", "qty": 18, "unit": "pack"}
+     ]},
+     "usual": ["EGG-01", "MILK-02", "SUG-01"]},
+    {"phone": "+92-300-9988776", "name": "Seth Muhammad Aslam", "type": "wholesale",
+     "credit_limit": 150000, "credit_balance": 64000,
+     "last_order": {"days_ago": 2, "lines": [
+       {"sku": "RICE-01", "qty": 40, "unit": "kg"},
+       {"sku": "RICE-02", "qty": 30, "unit": "kg"},
+       {"sku": "SUG-01", "qty": 100, "unit": "kg"},
+       {"sku": "MILK-01", "qty": 24, "unit": "pack"},
+       {"sku": "MILK-02", "qty": 24, "unit": "pack"},
+       {"sku": "EGG-01", "qty": 20, "unit": "dozen"}
+     ]},
+     "usual": ["RICE-01", "SUG-01", "MILK-01", "EGG-01"]}
   ]
 }
