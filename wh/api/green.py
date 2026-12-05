@@ -11,7 +11,8 @@ Green API notification shape:
   { typeWebhook: "incomingMessageReceived",
     instanceData: { idInstance },
     idMessage, timestamp,
-    senderData: { chatId: "92300...@c.us", sender, senderName },
+    senderData: { chatId: "92300...@c.us", sender, chatName,
+                  senderName },
     messageData: { typeMessage: "textMessage" | "imageMessage" |
                    "audioMessage" | "extendedTextMessage" | ...,
                    textMessageData / fileMessageData /
@@ -128,7 +129,13 @@ class handler(BaseHTTPRequestHandler):
             sender_data = payload.get("senderData") or {}
             chat_id = sender_data.get("chatId") or sender_data.get("sender") or ""
             phone = chat_id.split("@")[0]  # strip "@c.us" / "@g.us"
+            # Guide field is chatName; senderName is the fallback.
+            sender_name = (sender_data.get("chatName")
+                           or sender_data.get("senderName") or "")
             body, media_type = _body_marker(payload.get("messageData") or {})
+            flags = [{"flag": "channel", "detail": "green-api"}]
+            if sender_name:
+                flags.append({"flag": "sender_name", "detail": sender_name})
             _insert_event({
                 "wa_message_id": payload.get("idMessage"),
                 "phone": phone,
@@ -137,7 +144,7 @@ class handler(BaseHTTPRequestHandler):
                 "media_type": media_type,
                 "engine_kind": None,
                 "display_status": "Owner decision",
-                "flags": [{"flag": "channel", "detail": "green-api"}],
+                "flags": flags,
                 "reply": None,
                 "reply_sent": False,
             })

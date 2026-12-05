@@ -65,6 +65,20 @@ project, its own deploys, from the `wh/` folder of this repo.
   `GREEN_API_ID` + `GREEN_API_TOKEN` (instance id + its API token,
   from the Green API console) are listed in `wh/.env.example` for the
   later reply-sending step; receiving needs neither.
+  Sender name is taken from `senderData.chatName` (the guide's
+  field), falling back to `senderName`, and stored in `flags`.
+
+- **Green API send endpoint (added 5 Dec):**
+  `https://apna-kiryana-wa.vercel.app/api/green/send` (POST, JSON
+  `{"chatId": "92300...", "message": "..."}`). The dashboard never
+  calls Green API directly; this route forwards to Green API's
+  `sendMessage` (`{GREEN_API_URL}/waInstance{GREEN_API_ID}/sendMessage/{GREEN_API_TOKEN}`,
+  `@c.us` appended to chatId when missing) and relays Green API's
+  JSON back with `ok: true`. Needs `GREEN_API_ID` + `GREEN_API_TOKEN`
+  set on this project (`GREEN_API_URL` optional, defaults to
+  `https://api.green-api.com`); until they are set it answers a clean
+  `503 {"ok": false, "error": "green api not configured"}`, and an
+  upstream failure is a `502`. The token is never logged or echoed.
 
 ## Env vars to set (Vercel dashboard > apna-kiryana-wa > Settings > Environment Variables, Production)
 
@@ -77,6 +91,7 @@ project, its own deploys, from the `wh/` folder of this repo.
 | `SUPABASE_URL` | The apna-kiryana Supabase project URL (dashboard > Project Settings > API) |
 | `SUPABASE_SERVICE_ROLE_KEY` | The same project's service_role key (server-side only, never in the repo) |
 | `TWILIO_AUTH_TOKEN` | Twilio console (only needed if the Twilio fallback is used for signature checks later) |
+| `GREEN_API_URL` | Green API console > instance API URL (optional; defaults to `https://api.green-api.com`, only needed by the send endpoint) |
 | `GREEN_API_ID` | Green API console > instance ID (only needed when the reply-sending step is wired; receiving works without it) |
 | `GREEN_API_TOKEN` | Green API console > instance API token (same note as above) |
 

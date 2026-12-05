@@ -1,6 +1,7 @@
 {
   "rewrites": [
-    { "source": "/", "destination": "/api/health" }
+    { "source": "/", "destination": "/api/health" },
+    { "source": "/api/green/send", "destination": "/api/green_send" }
   ],
   "functions": {
     "api/*.py": { "maxDuration": 30 }
