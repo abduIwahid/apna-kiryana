@@ -72,8 +72,8 @@ export default function DashboardPage() {
       try {
         const r = await apiCall({ action: 'summary', store: s });
         if (r && r.store) setStore(r.store);
-        if (r && r.result) setSummary(r.result);
-        else if (r && r.summary) setSummary(r.summary);
+        if (r && r.summary) setSummary(r.summary);
+        else if (r && r.result) setSummary(r.result);
       } catch (e) { /* summary is best-effort */ }
     })();
   }, []);
