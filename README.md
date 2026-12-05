@@ -55,8 +55,13 @@ same system unchanged. Every pipeline step, extraction, risk flag
 and model token count is logged in an inspectable trace.
 
 Models (via Groq, swappable by env): openai/gpt-oss-20b for
-extraction, whisper-large-v3 for speech-to-text, llama-4-scout for
-reading list photos.
+extraction, whisper-large-v3 for speech-to-text, qwen/qwen3.8-27b
+for reading list photos. All three were verified live against a
+real Groq key on the day; an earlier vision pick (llama-4-scout)
+turned out not to exist on the free-tier key and was replaced
+before it could fail at the table. Roman Urdu and Urdu script are
+both first-class input: the deterministic unit layer understands
+dedh and ڈیڑھ alike, including Urdu digits (۲ کلو چاول works).
 
 ## Running the engine
 
@@ -70,6 +75,14 @@ reply, order state and trace.
 #   data/customers.json  customer records, history, credit
 
 python run.py data/messages.txt
+
+# the brief's own scenarios, as a ready practice pack
+python run.py --reset
+python run.py data/practice_messages.txt
+
+# voice note / handwritten list photo
+python run.py --audio note.ogg --from +92-300-5550192
+python run.py --image list.jpg --from +92-300-5550192
 ```
 
 State persists between runs in a state file next to the data, so
@@ -85,7 +98,14 @@ and calls the same engine.
   decisions, submission discipline.
 - `engine/` — the engine package (extraction, matching, stock,
   pricing, credit, risk, edits, exports); `run.py` at the root is
-  its CLI, and `tests/` holds the deterministic test suite.
+  its CLI, and `tests/` holds the deterministic test suite
+  (19 tests, including full Urdu-script orders).
+- `supabase/` — the website's database and auth layer: Supabase
+  (Postgres + Supabase Auth for owner login/signup). `schema.sql`
+  creates the tables; `seed.sql` loads the same catalog and
+  customers as the data files (re-running it refreshes items,
+  never overwrites customers). The engine's data files remain the
+  judged source of truth; Supabase serves the web app.
 - `data/` — seed catalog, customer records and rules (the brief's
   sample data; swapped for the judging pack on the day).
 - The web frontend (customer chat + owner dashboard) is added after

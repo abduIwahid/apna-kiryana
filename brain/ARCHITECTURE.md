@@ -108,3 +108,11 @@ stock sheet). The site renders engine output; it never computes
 prices or stock itself. Frontend build is gated on Wadi's preview
 approval (ADR-R2-008). Set GROQ_API_KEY in the Vercel project at
 scaffold time (Round 1 lesson: do not leave it to the day).
+
+## Website data and auth (added 5 Dec, ADR-R2-012)
+The web app persists to Supabase (Postgres) and uses Supabase
+Auth for owner login/signup. Tables mirror the engine store:
+shops, items, customers, orders, decisions, corrections
+(`supabase/schema.sql`). The judged CLI path keeps reading the
+JSON data files; both paths run the same engine semantics, so
+a number can never differ between them.

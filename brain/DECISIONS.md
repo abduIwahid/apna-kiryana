@@ -69,3 +69,33 @@ disqualification risk, and is removed on sight.
 - Stack (Round 1 site): Next.js 16 + React 19 + Tailwind v4 on
   Vercel. First design was Aurora (Wadi's standing reference); the
   final Round 1 theme was Harry Potter (Gryffindor) on Wadi's order.
+
+## ADR-R2-012 — Supabase for the website's database and owner auth
+On Wadi's order (5 Dec, mid-round): the web app's database is
+Supabase, chosen because Supabase Auth comes with it (owner
+login/signup). The project was created from the Vercel dashboard
+(Storage), which injects the Supabase env vars into the Vercel
+project automatically. Schema and seed live in `supabase/`
+(schema.sql, seed.sql); seed items upsert on re-run, customers
+are insert-only. The engine's JSON data files remain the judged
+source of truth (ADR-R2-011 stands); Supabase serves the web app.
+
+## ADR-R2-013 — Vision model: qwen/qwen3.8-27b (verified live)
+The engine originally defaulted handwriting OCR to
+meta-llama/llama-4-scout. On 5 Dec the Coordinator verified
+against a real Groq key: llama-4-scout returns 404
+model_not_found on the free-tier key, while qwen/qwen3.8-27b
+(the model a team member's research had suggested) responds
+correctly, as do whisper-large-v3 and gpt-oss-20b. Default
+vision model is now qwen/qwen3.8-27b; GROQ_VISION_MODEL and
+GROQ_STT_MODEL env vars keep every model swappable. Lesson:
+a model id from documentation is a claim until a live call
+proves it.
+
+## ADR-R2-014 — Urdu script is first-class input
+Whisper often returns Urdu script rather than Roman Urdu, so
+the deterministic layer was extended to match: Urdu number
+words (ڈیڑھ 1.5, آدھا 0.5), Urdu-Indic digits (۲ = 2, ۲٫۵ = 2.5),
+Urdu unit words (درجن, پاؤ, کلو, عدد) and Urdu catalog aliases
+(چاول, چینی, انڈے, دودھ). Covered by tests, including a full
+Urdu-script order end to end.
