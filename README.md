@@ -94,7 +94,7 @@ and calls the same engine.
 ## The event
 
 HackSphere '26 Round 02, Friday 5 Dec 2026, COMSATS Attock: build
-until 1:00 PM, submission 1:00–1:15 PM, judges at the table
+until early afternoon, submission by 2:15 PM, judges at the table
 1:40–3:00 PM, results 3:10 PM. Scored out of 100 across extraction,
 memory and matching, stock and edits, risk guardrails, dashboard and
 outputs, and presentation.

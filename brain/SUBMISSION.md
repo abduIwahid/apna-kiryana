@@ -5,13 +5,13 @@
 - Repo: https://github.com/abduIwahid/hacksphere-r2
 - Problem: Multi-Input Conversational Ordering, Live Stock & Owner
   Control (kiryana & wholesale store ordering system).
-- Submission window: **1:00 PM to 1:15 PM, Fri 5 Dec 2026.** Push the
-  final code and submit the repo link + commit hash inside this
-  window. No changes after it.
-- Freeze discipline: the brief's DQ line mentions a 1:25 PM freeze
-  while its day table closes submission at 1:15 PM (see EVENT.md).
-  The team works to the earlier bound: last push before 1:00 PM,
-  submit inside the window, then hands off the keyboard.
+- Submission deadline: **2:15 PM, Fri 5 Dec 2026** — corrected by
+  Wadi from the venue (11:28 PKT), superseding the brief's printed
+  1:00–1:15 PM window. Push the final code and submit the repo
+  link + commit hash before 2:15 PM. No changes after it.
+- Freeze discipline: work to be code-complete well before the
+  deadline; the final push lands with margin, then hands off the
+  keyboard.
 - Commit hash: the HEAD at submission — must equal the laptop's
   `git log -1`, with `git status` clean. The volunteer verifies both
   before feeding the test sequence, so the laptop clone is pulled to

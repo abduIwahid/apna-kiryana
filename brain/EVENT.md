@@ -15,18 +15,20 @@
 - 10:00 AM to 1:00 PM: build window. Set up the repository, catalog
   seed, and model keys; build the system. (The brief prints
   "10:00 PM to 1:00 PM" — a typo for AM.)
-- 1:00 PM to 1:15 PM: final submission. Push final code; submit the
-  repo link and commit hash. No changes after this.
+- Final submission by **2:15 PM** (corrected by Wadi from the venue,
+  11:28 PKT — the brief's printed 1:00–1:15 PM window is superseded).
+  Push final code; submit the repo link and commit hash. No changes
+  after this.
 - 1:40 PM to 3:00 PM: judges visit the table — live demos, dashboard
   walkthroughs, individual Q&A.
 - 3:10 PM: final result display.
 - 3:30 PM: prize distribution.
 
-Freeze ambiguity, recorded honestly: the disqualification line in
-the brief says "modifying code after the 1:25 PM freeze", while the
-day table closes submission at 1:15 PM with "No changes after this."
-The team treats the earlier bound as binding: last push before
-1:00 PM, submission inside 1:00–1:15 PM, nothing after.
+Freeze note: the brief's printed times conflict (a 1:25 PM freeze in
+the DQ line, a 1:00–1:15 PM submission window in the day table);
+Wadi confirmed from the venue that submission runs to **2:15 PM**.
+That is the binding deadline; the team still aims to be
+code-complete well before it.
 
 ## How judging works
 The live evaluation run: a volunteer sits with the team, verifies
