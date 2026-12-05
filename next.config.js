@@ -4,3 +4,5 @@ const nextConfig = {
 };
 
 module.exports = nextConfig;
+
+// Framework preset set to Next.js on the Vercel project (deploy trigger).
