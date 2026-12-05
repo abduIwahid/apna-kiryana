@@ -2,6 +2,7 @@
 import './dashboard.css';
 import { useEffect, useState } from 'react';
 import { ensureStore, saveStore, apiCall } from '../../lib/store.js';
+import { getRole } from '../../lib/roles.js';
 import { initReveals } from '../../lib/reveal.js';
 
 const rs = (n) => 'Rs ' + Number(n || 0).toLocaleString('en-US');
@@ -27,6 +28,10 @@ export default function DashboardPage() {
   const [corrSku, setCorrSku] = useState({});
   const [corrTerm, setCorrTerm] = useState({});
   const [busy, setBusy] = useState('');
+  const [role, setRole] = useState('owner');
+  const isOwner = role === 'owner';
+
+  useEffect(() => { setRole(getRole()); }, []);
 
   useEffect(() => {
     (async () => {
@@ -117,6 +122,7 @@ export default function DashboardPage() {
                   <p>{q.detail}</p>
                   {ord && <p><b>{ord.id} · {rs(ord.total)}</b></p>}
                   <span className="riskchip">{q.type.replace(/_/g, ' ')}</span>
+                  {isOwner ? (
                   <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
                     <input type="text" placeholder="Word the customer used" value={corrTerm[q.id] || ''}
                       onChange={(e) => setCorrTerm({ ...corrTerm, [q.id]: e.target.value })}
@@ -129,11 +135,16 @@ export default function DashboardPage() {
                     <button className="btn btn-approve" style={{ background: '#fff', color: 'var(--g800, #0E4527)', border: '1.5px solid var(--line, #E3D9BE)' }}
                       disabled={busy === q.id + 'c'} onClick={() => teach(q)}>Correct</button>
                   </div>
+                  ) : (
+                    <p style={{ marginTop: 10, fontWeight: 700, fontSize: 13 }}>Owner only. Staff can watch this queue, but approving, correcting, and rejecting stay with the owner.</p>
+                  )}
                 </div>
+                {isOwner && (
                 <div className="dec-btns">
                   <button className="btn btn-approve" disabled={busy === q.id} onClick={() => resolve(q, true)}>Approve</button>
                   <button className="btn btn-reject" disabled={busy === q.id} onClick={() => resolve(q, false)}>Reject</button>
                 </div>
+                )}
               </div>
             );
           })}

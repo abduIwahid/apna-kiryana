@@ -63,6 +63,19 @@ CORRECTION_RESULT = {
 }
 
 
+def _forbidden(what):
+    return {
+        "kind": "error",
+        "error": "forbidden",
+        "required_role": "owner",
+        "reply": "Access restricted: %s are for the shop owner only." % what,
+        "order": None,
+        "flags": [],
+        "owner_items": [],
+        "trace": {"steps": [], "tokens": {}, "flags": []},
+    }
+
+
 def handle_request(payload):
     """Pure request logic (import-testable without HTTP).
 
@@ -71,11 +84,30 @@ def handle_request(payload):
     payload = payload or {}
     action = payload.get("action")
     store = payload.get("store")
+    # Role-based access: the client sends its session role with every
+    # call. A missing role means a trusted caller (CLI, tests) and is
+    # treated as the owner; the browser always sends its real role.
+    role = payload.get("role") or "owner"
+    summary_blocked = False
     try:
-        if store is None or action == "reset":
+        if store is None:
+            store = engine.load_store(DATA_DIR)
+        elif action == "reset" and role == "owner":
+            # Only the owner may wipe the shop back to seed data. For
+            # staff and customers a "reset" call (the client store
+            # bootstrap) simply returns the current store untouched.
             store = engine.load_store(DATA_DIR)
 
-        if action in (None, "reset"):
+        blocked = None
+        if action in ("owner_resolve", "correction") and role != "owner":
+            blocked = _forbidden("owner decisions and corrections")
+        elif action == "summary" and role == "customer":
+            blocked = _forbidden("shop summaries")
+            summary_blocked = True
+
+        if blocked is not None:
+            result = blocked
+        elif action in (None, "reset"):
             result = {
                 "kind": "reset",
                 "reply": "Store loaded.",
@@ -88,12 +120,12 @@ def handle_request(payload):
             result = engine.process_message(
                 store, payload.get("phone"), payload.get("message") or "")
         elif action == "audio":
-            raw = base64.b64decode(payload.get("media") or "")
+            raw = base64.b64decode(payload.get("media") or payload.get("audio") or "")
             result = engine.process_audio(
                 store, payload.get("phone"), raw,
                 payload.get("filename") or "note.ogg")
         elif action == "image":
-            raw = base64.b64decode(payload.get("media") or "")
+            raw = base64.b64decode(payload.get("media") or payload.get("image") or "")
             result = engine.process_image(
                 store, payload.get("phone"), raw)
         elif action == "owner_resolve":
@@ -145,6 +177,9 @@ def handle_request(payload):
     try:
         summary = engine.daily_summary(store)
     except Exception:
+        summary = {"orders": 0, "revenue": 0,
+                   "credit_outstanding": 0, "open_owner_items": 0}
+    if summary_blocked:
         summary = {"orders": 0, "revenue": 0,
                    "credit_outstanding": 0, "open_owner_items": 0}
     return {"result": result, "store": store, "summary": summary}

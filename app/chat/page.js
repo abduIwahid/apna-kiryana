@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { apiCall, ensureStore, loadLocalStore, recordTraceFromResult } from '../../lib/store';
+import { getSession } from '../../lib/roles';
 
 const EXAMPLES = ['2 kg chawal, dedh dozen anday', 'The usual, please', 'One pack of milk and 1 kg sugar'];
 const DEFAULT_PHONE = '+92-300-5550192';
@@ -58,11 +59,20 @@ export default function ChatPage() {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState(0);
+  const [role, setRole] = useState('owner');
   const bodyRef = useRef(null);
   const audioRef = useRef(null);
   const imageRef = useRef(null);
 
   useEffect(() => { ensureStore().then((s) => setStore(s)).catch(() => {}); }, []);
+  useEffect(() => {
+    const s = getSession();
+    if (s) {
+      setRole(s.role);
+      // A customer only ever orders as themselves.
+      if (s.role === 'customer' && s.phone) setPhone(s.phone);
+    }
+  }, []);
   useEffect(() => {
     if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
   }, [messages, busy]);
@@ -150,10 +160,11 @@ export default function ChatPage() {
           </div>
           <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--line)', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
             <label htmlFor="custSel" style={{ fontSize: '12px', fontWeight: 800, letterSpacing: '.6px', textTransform: 'uppercase', color: 'var(--g800)' }}>Ordering as</label>
-            <select id="custSel" className="custselect" value={phone} onChange={(e) => { setPhone(e.target.value); setMessages([]); setStage(0); }}>
+            <select id="custSel" className="custselect" value={phone} disabled={role === 'customer'} onChange={(e) => { setPhone(e.target.value); setMessages([]); setStage(0); }}>
               {customers.length === 0 && <option value={DEFAULT_PHONE}>Tariq Mahmood · +92-300-5550192</option>}
               {customers.map((c) => <option key={c.phone} value={c.phone}>{c.name} · {c.phone}</option>)}
             </select>
+            {role === 'customer' && <span style={{ fontSize: 12, fontWeight: 700 }}>Your own account. Your orders and balance are below.</span>}
           </div>
 
           <div className="chat-body" ref={bodyRef}>
