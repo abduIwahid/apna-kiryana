@@ -16,6 +16,44 @@ Renamed from combits-hackathon-2026-round-2. Everything for Round 2 —
 repo, brain, submission, and the Vercel project when created — runs
 under this name. The Round 1 repo keeps its own name as its record.
 
+## ADR-R2-008 — Engine first; frontend gated on Wadi's preview approval (Wadi, 5 Dec 2026)
+On the day, Wadi's order: build everything except the frontend
+first ("frontend bnana nahi, baki sab kam kro"); the frontend comes
+after a preview he finals ("frontend ke lia pehly preview, then mai
+final krun ga"). The day's theme follows the problem's type, with
+live imagery and the whole theme matched to the problem (his words,
+5 Dec). So the build order is: brain, engine, tests against
+DEMO_DATA.md, exports — then a theme preview for his approval, then
+the frontend. The engine never waits on the UI: the CLI path runs
+the full pipeline on its own.
+
+## ADR-R2-009 — Groq model choices, one per input type
+- Extraction (text → JSON): openai/gpt-oss-20b on Groq, temperature
+  0, JSON mode — the Round 1-proven reader; it handles Roman Urdu
+  well and reports exact token usage.
+- Speech-to-text (voice notes): whisper-large-v3 on Groq — the
+  brief's voice notes are Urdu / English / Roman Urdu mixed, and
+  Whisper is the strongest fast option for that mix.
+- Vision (handwritten list photos): llama-4-scout on Groq — reads
+  the list photo into text lines that feed the same extraction step.
+All three are swappable via env; the design depends on the pipeline
+shape, not on any single model (carried ADR-007: correctness
+outranks token savings).
+
+## ADR-R2-010 — Browser-held store pattern, carried from Round 1
+The website holds the store (catalog, customers, orders, state)
+client-side and calls the engine per message, with identical
+semantics to the CLI. One engine, two front doors: the judged CLI
+path and the demo website can never disagree about a number.
+
+## ADR-R2-011 — Seed data as swappable files, never code
+The brief's sample catalog and the Tariq Mahmood record live in
+`catalog.json` and `customers.json` (see DEMO_DATA.md). They are
+practice data. At judging, new prices, stock, and messages are
+supplied, and the changeover is: swap the two files, clear state.
+Any solution value found typed into engine code is a defect and a
+disqualification risk, and is removed on sight.
+
 ## Carried Round 1 decisions (context, from the Round 1 brain)
 - ADR-004: claims validated generally (transport load, fund transfer,
   work hours, vehicle route), each rejection naming the rule, source
