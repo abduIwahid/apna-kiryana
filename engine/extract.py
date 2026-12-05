@@ -97,7 +97,10 @@ about a past order is intent "complaint" with no items. A message that
 changes an existing order is intent "edit": quantity changes or removals
 targeting the existing order go in edits (set_qty / remove) with the new
 quantity, never in items, even when the sentence also names the item
-with its new quantity. Never invent items. If the message is written in
+with its new quantity. Never invent items. Include EVERY item the
+customer mentions, even one that is not in the catalog: the shop
+needs the full list so it can tell the customer what it does not
+sell — never silently drop an item. If the message is written in
 Devanagari script, read it as spoken Urdu/Hindi and write each item's
 "raw" name transliterated into Roman Urdu (for example chawal, anday,
 cheeni, doodh), keeping the spoken quantity and unit."""
