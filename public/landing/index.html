@@ -39,9 +39,13 @@
     text-shadow:0 2px 0 rgba(255,253,246,0.55);
   }
   #act1 h1 .accent { color:#C8432B; }
-  #act1 p {
-    margin:14px auto 0; max-width:520px; font-size:clamp(14px, 1.6vw, 18px);
+  #sub {
+    left:0; right:0; bottom:104px; text-align:center; padding:0 24px;
+  }
+  #sub p {
+    margin:0 auto; max-width:520px; font-size:clamp(14px, 1.6vw, 18px);
     font-weight:500; color:#3D5546; line-height:1.5;
+    text-shadow:0 1px 0 rgba(255,253,246,0.6);
   }
   #hint {
     left:0; right:0; bottom:34px; text-align:center;
@@ -89,6 +93,7 @@
   @media (max-width:640px) {
     #card { right:50%; transform:translate(50%, 26px); bottom:18px; }
     #hint { bottom:22px; }
+    #sub { bottom:92px; }
   }
 </style>
 </head>
@@ -100,9 +105,9 @@
 <div class="overlay" id="act1">
   <span class="kicker">Apna Kiryana</span>
   <h1>Your neighbourhood shop,<br>now on <span class="accent">WhatsApp.</span></h1>
-  <p>Order by text, voice note or a photo of your list. The shop remembers you, checks stock and confirms in seconds.</p>
 </div>
 <div class="overlay" id="hint">Scroll to step inside<span class="arrow">&#8595;</span></div>
+<div class="overlay" id="sub"><p>Order by text, voice note or a photo of your list. The shop remembers you, checks stock and confirms in seconds.</p></div>
 
 <div class="overlay" id="act2">
   <h2>Step inside. You order,<br>we handle the rest.</h2>
@@ -270,10 +275,56 @@
   road.rotation.x = -Math.PI / 2; road.position.set(0, 0.0, 8.1);
   scene.add(road);
   // neighbouring buildings for street depth
-  box(6.5, 7.5, 6, std(0xE4D3B3), -10.2, 3.75, -1.5);
-  box(6.5, 6.2, 6, std(0xDCC7A4), 10.2, 3.1, -1.2);
   box(5, 5.4, 5, std(0xDFCDA6), -13.2, 2.7, 3.2);
   box(5, 4.6, 5, std(0xD8C298), 13.2, 2.3, 3.6);
+  // flanking mini shops: same primitive kit as the hero shop, smaller
+  // and set back, so the hero stays the centre of the street
+  function miniSignTex(name, sub, bg, accent) {
+    return makeTex(1024, 176, function (g, w, h) {
+      g.fillStyle = bg; g.fillRect(0, 0, w, h);
+      g.strokeStyle = accent; g.lineWidth = 5; g.strokeRect(12, 12, w - 24, h - 24);
+      g.fillStyle = '#FFF6DF'; g.textAlign = 'center';
+      g.font = '800 78px "Plus Jakarta Sans", Arial, sans-serif';
+      g.fillText(name, w / 2, 94);
+      g.fillStyle = accent;
+      g.font = '700 30px "Plus Jakarta Sans", Arial, sans-serif';
+      g.fillText(sub, w / 2, 140);
+    });
+  }
+  function miniAwningTex(colA) {
+    return makeTex(256, 128, function (g, w, h) {
+      for (var x = 0; x < w; x += 32) {
+        g.fillStyle = colA; g.fillRect(x, 0, 16, h);
+        g.fillStyle = '#FAF5E9'; g.fillRect(x + 16, 0, 16, h);
+      }
+      g.fillStyle = 'rgba(0,0,0,0.10)'; g.fillRect(0, h - 14, w, 14);
+    }, 5, 1);
+  }
+  function miniShop(x, z, s, wallColor, signName, signSub, signBg, signAccent, awnCol) {
+    var g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); scene.add(g);
+    box(6.6, 4.4, 0.5, std(wallColor), 0, 2.2, 0, g);
+    box(6.8, 0.3, 0.56, M.plinth, 0, 0.15, 0, g);
+    box(6.8, 0.26, 0.6, M.greenDark, 0, 4.52, 0, g);
+    box(5.8, 1.0, 0.14, M.greenDark, 0, 3.82, 0.3, g);
+    var sg = new THREE.Mesh(new THREE.BoxGeometry(5.55, 0.88, 0.08),
+      new THREE.MeshStandardMaterial({ map: miniSignTex(signName, signSub, signBg, signAccent), roughness: 0.85 }));
+    sg.position.set(0, 3.82, 0.38); g.add(sg);
+    box(1.3, 2.7, 0.56, M.greenDark, -1.7, 1.35, 0, g);
+    var dg = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 2.5),
+      new THREE.MeshBasicMaterial({ map: doorGlowTex }));
+    dg.position.set(-1.7, 1.35, 0.3); g.add(dg);
+    box(2.2, 1.7, 0.14, M.greenDark, 1.55, 1.8, 0.27, g);
+    var wn = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 1.5),
+      new THREE.MeshBasicMaterial({ map: windowTex }));
+    wn.position.set(1.55, 1.8, 0.35); g.add(wn);
+    var aw = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.06, 1.6),
+      new THREE.MeshStandardMaterial({ map: miniAwningTex(awnCol), roughness: 0.95 }));
+    aw.position.set(0, 2.98, 0.85); aw.rotation.x = 0.42; g.add(aw);
+    return g;
+  }
+  miniShop(-9.9, -1.1, 0.78, 0xEFE0C2, 'GENERAL STORE', 'D A I L Y   N E E D S', '#7A2A1A', '#FFC95E', '#C8432B');
+  miniShop(9.9, -1.1, 0.78, 0xE7D6B4, 'DAIRY SHOP', 'M I L K   &   Y O G U R T', '#1D4E6B', '#FFC95E', '#1D4E6B');
+  miniShop(-15.8, -5.0, 0.62, 0xE2D0AC, 'FRUIT SHOP', 'F R E S H   D A I L Y', '#5F4A12', '#FFE9B8', '#7FA653');
 
   /* ---------- shop facade (front face at z = 0.25) ---------- */
   var shop = new THREE.Group(); scene.add(shop);
@@ -344,6 +395,8 @@
   crate(-3.6, 1.1, -0.1, false);
   crate(2.6, 1.3, -0.2, false);
   crate(3.7, 1.5, 0.25, true);
+  crate(-8.4, 0.55, 0.2, false);
+  crate(8.5, 0.55, -0.15, false);
 
   /* ---------- interior ---------- */
   var floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 10.5),
@@ -482,7 +535,8 @@
 
   /* ---------- overlay choreography ---------- */
   var elAct1 = document.getElementById('act1'), elHint = document.getElementById('hint'),
-      elAct2 = document.getElementById('act2'), elCard = document.getElementById('card');
+      elAct2 = document.getElementById('act2'), elCard = document.getElementById('card'),
+      elSub = document.getElementById('sub');
   function clamp01(v) { return Math.max(0, Math.min(1, v)); }
   function seg(p, a, b) { return clamp01((p - a) / (b - a)); }
 
@@ -588,6 +642,7 @@
     elAct1.style.opacity = o1;
     elAct1.style.transform = 'translateY(' + (-30 * seg(p, 0.05, 0.45)) + 'px)';
     elHint.style.opacity = 1 - seg(p, 0.04, 0.16);
+    elSub.style.opacity = 1 - seg(p, 0.03, 0.14);
     var o2 = seg(p, 0.70, 0.84);
     elAct2.style.opacity = o2;
     elAct2.style.transform = 'translateY(' + (18 * (1 - o2)) + 'px)';
