@@ -1,0 +1,150 @@
+/* Voice recording popup — Apna Kiryana chat.
+   House tokens: deep green #0E4527 / #166534, amber #E8930C,
+   cream #FAF5E9, paper #FFFDF6, ink #22301F.
+   Motion: site easing cubic-bezier(.22,1,.36,1); reduced-motion = static. */
+
+.voice-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(34, 48, 31, 0.55);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  animation: voice-fade 250ms cubic-bezier(.22, 1, .36, 1) both;
+}
+
+.voice-sheet {
+  background: #FFFDF6;
+  color: #22301F;
+  width: 100%;
+  max-width: 420px;
+  border-radius: 20px;
+  padding: 28px 24px 22px;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(14, 69, 39, 0.35);
+  animation: voice-rise 350ms cubic-bezier(.22, 1, .36, 1) both;
+}
+
+@media (min-width: 640px) {
+  .voice-overlay { align-items: center; }
+}
+
+.voice-ring {
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  background: #0E4527;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.voice-ring.live::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 3px solid #E8930C;
+  animation: voice-pulse 1400ms cubic-bezier(.22, 1, .36, 1) infinite;
+}
+
+.voice-title {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 800;
+  color: #0E4527;
+}
+
+.voice-timer {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #166534;
+  font-variant-numeric: tabular-nums;
+  margin: 2px 0 6px;
+}
+
+.voice-hint {
+  margin: 0 0 20px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #5c6656;
+}
+
+.voice-error {
+  margin: 0 0 20px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #8a2b1d;
+}
+
+.voice-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.voice-btn {
+  flex: 1;
+  min-height: 48px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 250ms cubic-bezier(.22, 1, .36, 1), background 250ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.voice-btn:active { transform: scale(.98); }
+
+.voice-btn.primary {
+  background: #166534;
+  color: #FFF9EA;
+  border: 2px solid #166534;
+}
+
+.voice-btn.primary:disabled { opacity: .55; cursor: default; }
+
+.voice-btn.ghost {
+  background: transparent;
+  color: #0E4527;
+  border: 2px solid #0E4527;
+}
+
+.voice-upload {
+  margin-top: 14px;
+  min-height: 44px;
+  background: none;
+  border: none;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #166534;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 6px 10px;
+}
+
+@keyframes voice-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes voice-rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes voice-pulse {
+  0% { transform: scale(1); opacity: .85; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-overlay, .voice-sheet { animation: none; }
+  .voice-ring.live::after { animation: none; opacity: 0; }
+  .voice-btn { transition: none; }
+}

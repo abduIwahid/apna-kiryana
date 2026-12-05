@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { apiCall, ensureStore, loadLocalStore, recordTraceFromResult } from '../../lib/store';
 import { getSession } from '../../lib/roles';
+import './voice.css';
 
 const EXAMPLES = ['2 kg chawal, dedh dozen anday', 'The usual, please', 'One pack of milk and 1 kg sugar'];
 const DEFAULT_PHONE = '+92-300-5550192';
@@ -60,9 +61,17 @@ export default function ChatPage() {
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState(0);
   const [role, setRole] = useState('owner');
+  const [listening, setListening] = useState(false);
+  const [rec, setRec] = useState(null); // { phase: 'starting'|'recording'|'error', seconds, error }
   const bodyRef = useRef(null);
   const audioRef = useRef(null);
   const imageRef = useRef(null);
+  const recorderRef = useRef(null);
+  const chunksRef = useRef([]);
+  const streamRef = useRef(null);
+  const timerRef = useRef(null);
+  const recStartRef = useRef(0);
+  const sendOnStopRef = useRef(false);
 
   useEffect(() => { ensureStore().then((s) => setStore(s)).catch(() => {}); }, []);
   useEffect(() => {
@@ -140,6 +149,76 @@ export default function ChatPage() {
     } finally { setBusy(false); }
   }
 
+  function stopStream() {
+    if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+    if (streamRef.current) { streamRef.current.getTracks().forEach((t) => t.stop()); streamRef.current = null; }
+  }
+
+  useEffect(() => () => { stopStream(); if (recorderRef.current && recorderRef.current.state !== 'inactive') { try { recorderRef.current.stop(); } catch {} } }, []);
+
+  async function openRecorder() {
+    if (busy || rec) return;
+    if (typeof window === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof window.MediaRecorder === 'undefined') {
+      setRec({ phase: 'error', seconds: 0, error: 'Voice recording is not supported in this browser. You can upload an audio file instead.' });
+      return;
+    }
+    setRec({ phase: 'starting', seconds: 0, error: null });
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      const mime = ['audio/webm', 'audio/ogg', 'audio/mp4', ''].find((m) => m === '' || window.MediaRecorder.isTypeSupported(m));
+      const mr = new window.MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      recorderRef.current = mr;
+      chunksRef.current = [];
+      mr.ondataavailable = (ev) => { if (ev.data && ev.data.size) chunksRef.current.push(ev.data); };
+      mr.onstop = () => {
+        const type = mr.mimeType || mime || 'audio/webm';
+        const blob = new Blob(chunksRef.current, { type });
+        const shouldSend = sendOnStopRef.current;
+        sendOnStopRef.current = false;
+        stopStream();
+        setRec(null);
+        if (shouldSend && blob.size) sendVoice(blob, type);
+      };
+      mr.start(250);
+      recStartRef.current = Date.now();
+      setRec({ phase: 'recording', seconds: 0, error: null });
+      timerRef.current = setInterval(() => {
+        setRec((r) => (r && r.phase === 'recording' ? { ...r, seconds: Math.floor((Date.now() - recStartRef.current) / 1000) } : r));
+      }, 500);
+    } catch {
+      stopStream();
+      setRec({ phase: 'error', seconds: 0, error: 'Microphone access was blocked. Please allow the microphone in your browser, or upload an audio file instead.' });
+    }
+  }
+
+  function finishRecording(send) {
+    sendOnStopRef.current = send;
+    const mr = recorderRef.current;
+    if (mr && mr.state !== 'inactive') { try { mr.stop(); } catch { stopStream(); setRec(null); } }
+    else { stopStream(); setRec(null); }
+  }
+
+  function closeRecorder() {
+    if (rec && rec.phase === 'recording') finishRecording(false);
+    else { stopStream(); setRec(null); }
+  }
+
+  async function sendVoice(blob, mimeType) {
+    setMessages((m) => [...m, { who: 'customer', text: 'Voice note sent', time: nowTime() }]);
+    setStage((s) => Math.max(s, 1));
+    setBusy(true);
+    setListening(true);
+    try {
+      const b64 = await fileToBase64(blob);
+      const ext = mimeType.includes('ogg') ? 'ogg' : mimeType.includes('mp4') ? 'm4a' : 'webm';
+      const data = await apiCall({ action: 'audio', store: loadLocalStore(), phone, audio: b64, filename: 'voice-note.' + ext });
+      await handleResult(data, 'audio');
+    } catch {
+      setMessages((m) => [...m, { who: 'shop', text: 'That voice note could not be read. Please try again.', time: nowTime() }]);
+    } finally { setBusy(false); setListening(false); }
+  }
+
   return (
     <div className="wrap">
       <div className="pagehead rv">
@@ -187,6 +266,9 @@ export default function ChatPage() {
                 </div>
               </div>
             ))}
+            {listening && (
+              <div className="msg"><div className="bubble out"><p className="botlead">Listening to your note…</p></div></div>
+            )}
             {busy && <div className="typing" aria-label="Shop is typing"><i /><i /><i /></div>}
           </div>
 
@@ -196,7 +278,7 @@ export default function ChatPage() {
             </button>
             <input type="text" placeholder="Type your order..." value={text} onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') sendMessage(); }} aria-label="Type your order" />
-            <button className="ibtn" type="button" title="Hold to record a voice note" aria-label="Voice note" onClick={() => audioRef.current && audioRef.current.click()}>
+            <button className="ibtn" type="button" title="Record a voice note" aria-label="Record a voice note" onClick={openRecorder}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><path d="M12 19v3" /></svg>
             </button>
             <button className="ibtn send" type="button" title="Send" aria-label="Send" onClick={() => sendMessage()}>
@@ -238,6 +320,37 @@ export default function ChatPage() {
           </div>
         </aside>
       </div>
+
+      {rec && (
+        <div className="voice-overlay" role="dialog" aria-modal="true" aria-label="Voice recording">
+          <div className="voice-sheet">
+            {rec.phase === 'error' ? (
+              <>
+                <h3 className="voice-title">Voice note</h3>
+                <p className="voice-error">{rec.error}</p>
+                <div className="voice-actions">
+                  <button type="button" className="voice-btn ghost" onClick={() => { setRec(null); if (audioRef.current) audioRef.current.click(); }}>Upload an audio file</button>
+                  <button type="button" className="voice-btn primary" onClick={() => setRec(null)}>Close</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className={'voice-ring' + (rec.phase === 'recording' ? ' live' : '')}>
+                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFF9EA" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><path d="M12 19v3" /></svg>
+                </div>
+                <h3 className="voice-title">{rec.phase === 'recording' ? 'Recording…' : 'Starting microphone…'}</h3>
+                <div className="voice-timer">{String(Math.floor(rec.seconds / 60)).padStart(2, '0')}:{String(rec.seconds % 60).padStart(2, '0')}</div>
+                <p className="voice-hint">Speak your order in Roman Urdu or English. For example: “2 kg chawal, dedh dozen anday”.</p>
+                <div className="voice-actions">
+                  <button type="button" className="voice-btn ghost" onClick={closeRecorder}>Cancel</button>
+                  <button type="button" className="voice-btn primary" disabled={rec.phase !== 'recording'} onClick={() => finishRecording(true)}>Stop and send</button>
+                </div>
+                <button type="button" className="voice-upload" onClick={() => { closeRecorder(); if (audioRef.current) audioRef.current.click(); }}>Or upload an audio file instead</button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
