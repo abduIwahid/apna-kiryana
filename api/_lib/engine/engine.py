@@ -117,6 +117,28 @@ def _is_plausible_answer(store, pending, text):
     return tokens[0] in YES_WORDS or tokens[0] in NO_WORDS
 
 
+def _is_receipt_answer(store, text):
+    """A parked photo/list receipt may only be claimed by a reply that
+    is plausibly JUST a yes/no to that receipt: no complaint, and no
+    new-order content at all (no quantities, no unit words, no catalog
+    words — the receipt spans several items, so any item word means
+    the customer is saying something new, which the normal pipeline
+    must hear with the receipt still parked)."""
+    if risk.looks_like_complaint(text, {}, store["rules"]):
+        return False
+    tokens = _TOKEN_RE.findall((text or "").lower())
+    if not tokens:
+        return False
+    catalog_tokens = _catalog_tokens(store)
+    for tok in tokens:
+        if parse_number(tok) is not None or tok in UNIT_MAP \
+                or tok in catalog_tokens:
+            return False
+    if len(tokens) <= 6:
+        return True
+    return tokens[0] in YES_WORDS or tokens[0] in NO_WORDS
+
+
 def new_store(catalog_data, customers_data, rules):
     return {
         "catalog": cat_mod.load_catalog(catalog_data),
@@ -427,6 +449,37 @@ def _process_message(store, phone, text, now_ts=None, extractor=None, trace=None
     result = {"kind": None, "reply": "", "order": None, "flags": [],
               "owner_items": [], "trace": None}
     trace.step("received", {"phone": phone_n, "channel_text": text})
+
+    # --- resume a pending photo/list receipt on a yes/no reply -----------
+    pending = store["pending"].get(phone_n)
+    if pending and pending.get("type") == "receipt":
+        order = ord_mod.find_order(store, pending["order_id"])
+        # Only a reply that is plausibly just the verdict may claim
+        # the receipt; anything else falls through to the normal
+        # pipeline with the receipt still parked.
+        verdict = _yes_no(text) if order is not None and \
+            _is_receipt_answer(store, text) else None
+        if verdict == "yes":
+            store["pending"].pop(phone_n, None)
+            order["pending"] = None
+            # shared pipeline: credit gate + stock re-check, then confirm
+            frag = _finalize_order(store, order, customer, is_new_number, trace)
+            if frag is not None:
+                result.update(order=order, **frag)
+            else:
+                result.update(kind="confirmed", order=order,
+                              reply=ord_mod.confirmation_text(order, customer))
+            result["trace"] = trace.to_dict()
+            return result
+        if verdict == "no":
+            store["pending"].pop(phone_n, None)
+            order["pending"] = None
+            order["status"] = "cancelled"
+            result.update(kind="clarification", order=order, reply=(
+                "No problem, I have cancelled that order (%s). Let me "
+                "know what you would like instead." % order["id"]))
+            result["trace"] = trace.to_dict()
+            return result
 
     # --- resume a pending substitute offer on a yes/no reply -------------
     pending = store["pending"].get(phone_n)
@@ -805,6 +858,102 @@ def process_audio(store, phone, audio_bytes, filename="note.ogg",
     return process_message(store, phone, text, trace=trace, **kw)
 
 
+def _build_receipt(store, phone_n, customer, matched_items, ext,
+                   unavailable, trace):
+    """Draft-receipt path for a multi-item photo/list: price every
+    matched item into a PARKED order and show the receipt before
+    anything is confirmed (the customer confirms with a yes, exactly
+    like the substitute-offer pattern). Returns {"order", "reply"}
+    or None when any matched item hits a blocking condition (price
+    ambiguity the customer's history cannot break, a unit conflict,
+    an implausible quantity, low extraction confidence, a last-order
+    reference) — the caller then falls back to the normal pipeline,
+    which asks its one question as usual. An item with no quantity
+    is drafted as 1 of its selling unit, shown plainly on the
+    receipt for the customer to check before confirming. An
+    out-of-stock item that has a substitute is drafted as the
+    substitute, with the swap noted on the receipt."""
+    catalog = store["catalog"]
+    hist = mem_mod.history_skus(customer)
+    priced, swap_notes = [], []
+    for raw_item in matched_items:
+        conf = raw_item.get("confidence")
+        try:
+            conf = float(conf) if conf is not None else None
+        except (TypeError, ValueError):
+            conf = None
+        if conf is not None and conf < CONFIDENCE_THRESHOLD:
+            return None
+        if raw_item.get("ref_last"):
+            return None
+        item, candidates, how = cat_mod.match_item(
+            raw_item.get("raw", ""), catalog, store["corrections"], hist)
+        if item is None:
+            return None
+        if len(candidates) > 1 and how in ("exact", "alias", "fuzzy"):
+            top, second = candidates[0], candidates[1]
+            if cat_mod.ambiguous_price_conflict(candidates) and not (
+                    top["sku"] in hist and second["sku"] not in hist):
+                return None
+        norm = normalize_quantity(raw_item.get("quantity"),
+                                  raw_item.get("unit"), item["unit"])
+        if "unit_conflict" in norm["flags"]:
+            return None
+        qty = norm["qty"]
+        if qty is None:
+            qty = 1
+        if qty <= 0:
+            return None
+        flagged, _sug = risk.quantity_sanity(
+            (customer or {}).get("type", "unknown"), item["unit"], qty,
+            store["rules"])
+        if flagged:
+            return None
+        if qty > item.get("stock", 0):
+            subs = cat_mod.find_substitutes(item, catalog, min_qty=qty)
+            if not subs:
+                return None
+            sub = subs[0]
+            swap_notes.append(
+                "%s is out of stock, so the receipt has %s instead "
+                "(Rs %s per %s vs Rs %s)." % (
+                    item["name"], sub["name"], fmt_qty(sub["price"]),
+                    sub["unit"], fmt_qty(item["price"])))
+            item = sub
+        line = pricing.price_line(item, qty)
+        existing = next((p for p in priced if p["sku"] == item["sku"]), None)
+        if existing is not None:
+            existing.update(pricing.price_line(
+                item, round(existing["qty"] + qty, 3)))
+        else:
+            priced.append(line)
+    if not priced:
+        return None
+    payment = ext.get("payment") or "cash"
+    order = ord_mod.create_order(store, phone_n, priced, payment=payment)
+    order["status"] = "needs_clarification"
+    order["pending"] = {"type": "receipt"}
+    store["pending"][phone_n] = {"type": "receipt", "order_id": order["id"]}
+    trace.step("receipt_parked", order["id"])
+    lines_txt = "\n".join(
+        "- %s %s %s: Rs %s" % (fmt_qty(l["qty"]), l["unit"], l["name"],
+                               fmt_qty(l["line_total"]))
+        for l in order["lines"])
+    parts = ["Here is the receipt from your photo, please check it:",
+             lines_txt,
+             "Total: Rs %s" % order["total"],
+             "Tracking ID: %s" % order["id"]]
+    for n in swap_notes:
+        parts.append("Note: " + n)
+    if unavailable:
+        parts.append("Please note: %s %s not available at our shop." % (
+            ", ".join(unavailable),
+            "is" if len(unavailable) == 1 else "are"))
+    parts.append("Shall I confirm this order? Reply yes to confirm, "
+                 "or no to cancel.")
+    return {"order": order, "reply": "\n".join(parts)}
+
+
 def _photo_match(raw, store, hist):
     """Catalog match for a name read from a PHOTO. Corrections, exact
     and alias hits count, as does a strong fuzzy hit — but a weak
@@ -876,6 +1025,22 @@ def process_image(store, phone, image_bytes, reader=None, **kw):
                     unavailable.append(raw)
             else:
                 matched.append(raw_item)
+        if len(ext["items"]) >= 2 and matched:
+            # Multi-item photo/list: receipt first, confirmation
+            # second — nothing is final until the customer says yes.
+            built = _build_receipt(store, phone_n, customer, matched,
+                                   ext, unavailable, trace)
+            if built is not None:
+                if unavailable:
+                    trace.flag("photo_items_unavailable",
+                               ", ".join(unavailable))
+                result = _blank_result()
+                result.update(kind="clarification", order=built["order"],
+                              reply=built["reply"])
+                result["trace"] = trace.to_dict()
+                _persist_trace(store, result)
+                return result
+            trace.flag("receipt_fallback", "blocking matched item")
         if unavailable:
             trace.flag("photo_items_unavailable", ", ".join(unavailable))
             note = ("\nPlease note: %s %s not available at our shop."
