@@ -19,6 +19,7 @@ from http.server import BaseHTTPRequestHandler
 def _find_root():
     here = os.path.dirname(os.path.abspath(__file__))
     candidates = [
+        os.path.join(here, "_lib"),
         os.path.join(here, ".."),
         os.getcwd(),
         "/var/task",

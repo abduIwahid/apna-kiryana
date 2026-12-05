@@ -1,0 +1,12 @@
+{
+  "duplicate_window_seconds": 120,
+  "sanity": {
+    "household": {"kg": 50, "dozen": 30, "pack": 60, "piece": 120},
+    "wholesale": {"kg": 2000, "dozen": 1000, "pack": 2000, "piece": 5000},
+    "unknown":   {"kg": 50, "dozen": 30, "pack": 60, "piece": 120}
+  },
+  "new_customer_credit_max_auto": 0,
+  "low_stock_threshold": 5,
+  "complaint_keywords": ["kharab", "kharab niklay", "spoiled", "rotten", "complaint",
+    "shikayat", "late delivery", "wrong item", "ghalat", "refund", "wapas"]
+}
