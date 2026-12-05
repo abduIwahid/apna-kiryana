@@ -818,6 +818,21 @@ def process_image(store, phone, image_bytes, reader=None, **kw):
         return result
     trace.add_tokens(usage)
     trace.step("ocr_text", text)
+    if text.strip().upper().startswith("NO PRODUCT FOUND"):
+        # The vision reader found neither a list nor a shop product in
+        # the photo: say so plainly, never invent an order, and let the
+        # owner see the photo happened.
+        phone_n = risk.normalize_phone(phone)
+        item = _queue(store, "customer_message", phone_n,
+                      "Customer sent a photo with no list or product in it.")
+        result = _blank_result()
+        result.update(kind="routed", owner_items=[item], reply=(
+            "I could not find a shopping list or any product we sell in "
+            "that photo, so I have not added anything to your order. "
+            "I have passed it to the shop owner."))
+        result["trace"] = trace.to_dict()
+        _persist_trace(store, result)
+        return result
     return process_message(store, phone, text, trace=trace, **kw)
 
 

@@ -62,8 +62,15 @@ def _chat(messages, key, model=EXTRACT_MODEL, json_mode=False):
     payload = {"model": model, "messages": messages, "temperature": 0}
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
-    out = _post("/chat/completions", json.dumps(payload).encode(),
-                "application/json", key)
+    try:
+        out = _post("/chat/completions", json.dumps(payload).encode(),
+                    "application/json", key)
+    except GroqUnavailable:
+        # Groq intermittently returns HTTP 400 ("failed to generate
+        # JSON") for the reasoning model in JSON mode; one retry of the
+        # identical call succeeds in the great majority of cases.
+        out = _post("/chat/completions", json.dumps(payload).encode(),
+                    "application/json", key)
     try:
         text = out["choices"][0]["message"]["content"]
     except (KeyError, IndexError, TypeError):
@@ -90,7 +97,10 @@ about a past order is intent "complaint" with no items. A message that
 changes an existing order is intent "edit": quantity changes or removals
 targeting the existing order go in edits (set_qty / remove) with the new
 quantity, never in items, even when the sentence also names the item
-with its new quantity. Never invent items."""
+with its new quantity. Never invent items. If the message is written in
+Devanagari script, read it as spoken Urdu/Hindi and write each item's
+"raw" name transliterated into Roman Urdu (for example chawal, anday,
+cheeni, doodh), keeping the spoken quantity and unit."""
 
 
 def extract_message(text, context_hint="", key=None):
@@ -148,9 +158,17 @@ def read_handwritten_list(image_bytes, mime="image/jpeg", key=None):
         raise GroqUnavailable("GROQ_API_KEY is not set; OCR unavailable.")
     b64 = base64.b64encode(image_bytes).decode()
     messages = [{"role": "user", "content": [
-        {"type": "text", "text": "Transcribe this handwritten shopping list "
-                                 "exactly, one item per line, keeping the "
-                                 "original language and quantities."},
+        {"type": "text", "text": "Look at this photo for a grocery shop. "
+                                 "If it is a handwritten shopping list, "
+                                 "transcribe it exactly, one item per line, "
+                                 "keeping the original language and "
+                                 "quantities. If it instead shows a product "
+                                 "or its packaging, reply with only the "
+                                 "product name and brand you can see (for "
+                                 "example: Super Kernel Basmati rice). If "
+                                 "it shows neither a list nor any shop "
+                                 "product, reply with exactly: NO PRODUCT "
+                                 "FOUND"},
         {"type": "image_url",
          "image_url": {"url": "data:%s;base64,%s" % (mime, b64)}}]}]
     text, usage = _chat(messages, key, model=VISION_MODEL)
