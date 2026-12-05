@@ -1,0 +1,232 @@
+'use client';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { apiCall, ensureStore, loadLocalStore, recordTraceFromResult } from '../../lib/store';
+
+const EXAMPLES = ['2 kg chawal, dedh dozen anday', 'The usual, please', 'One pack of milk and 1 kg sugar'];
+const DEFAULT_PHONE = '+92-300-5550192';
+const rs = (n) => 'Rs ' + Number(n || 0).toLocaleString('en-US');
+const initials = (name) => (name || '?').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+const nowTime = () => new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
+function OrderCard({ order, customer }) {
+  if (!order) return null;
+  const lines = order.lines || [];
+  const changedSks = order.changed_skus || order.changed || [];
+  const isChanged = (l) => l.changed || l.updated || (Array.isArray(changedSks) && changedSks.includes(l.sku));
+  const creditAfter = customer ? customer.credit_balance : null;
+  return (
+    <div className="ecard">
+      <div className="eh">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#166534" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+        <b>{order.version && order.version > 1 ? 'Invoice' : 'Order confirmed'}</b>
+        {order.version > 1 && <span className="chip v2">Version {order.version}</span>}
+        <span className="chip ok">{order.id}{order.status ? ' · ' + order.status : ''}</span>
+      </div>
+      {lines.map((l, i) => (
+        <div key={l.sku || i} className={'orow' + (isChanged(l) ? ' changed' : '') + (l.removed ? ' removed' : '')}>
+          <span className="nm">{isChanged(l) && <span className="star">* </span>}{l.name || l.sku}</span>
+          <span className="dt">{l.qty} {l.unit} x {rs(l.unit_price)}</span>
+          <span className="pr">{rs(l.line_total)}</span>
+        </div>
+      ))}
+      {(order.removed_lines || []).map((l, i) => (
+        <div key={'r' + i} className="orow removed">
+          <span className="nm">{l.name || l.sku}</span><span className="dt">removed</span><span className="pr">Rs 0</span>
+        </div>
+      ))}
+      <div className="totalrow"><span>{order.version > 1 ? 'New total' : 'Total'}</span><b>{rs(order.total)}</b></div>
+      {creditAfter != null && customer && (
+        <p className="creditline">Credit after this order: {rs(creditAfter)} of your {rs(customer.credit_limit)} limit. Stock has been updated.</p>
+      )}
+      {lines.some(isChanged) && <p className="creditline">Lines marked * changed in this version. The old version stays saved with this order.</p>}
+    </div>
+  );
+}
+
+const FLOW = [
+  { b: 'Message received', p: 'Text, voice note, or a photo of the handwritten list.' },
+  { b: 'Extracted and matched', p: 'Local units normalised. Usual items found from past orders.' },
+  { b: 'Stock and credit checked', p: 'Shelf stock, prices, and the credit limit are verified.' },
+  { b: 'Confirmed', p: 'Order saved, stock reserved, invoice issued.' },
+  { b: 'Edits handled', p: 'Only the named lines change; a new invoice version is issued.' },
+];
+
+export default function ChatPage() {
+  const [store, setStore] = useState(null);
+  const [phone, setPhone] = useState(DEFAULT_PHONE);
+  const [messages, setMessages] = useState([]);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState(0);
+  const bodyRef = useRef(null);
+  const audioRef = useRef(null);
+  const imageRef = useRef(null);
+
+  useEffect(() => { ensureStore().then((s) => setStore(s)).catch(() => {}); }, []);
+  useEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
+  }, [messages, busy]);
+
+  const customers = useMemo(() => {
+    const list = (store && store.customers) || [];
+    return Array.isArray(list) ? list : Object.values(list);
+  }, [store]);
+  const customer = customers.find((c) => c.phone === phone) || customers[0] || null;
+  const latestOrder = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) if (messages[i].order) return messages[i].order;
+    return null;
+  }, [messages]);
+  const doneSteps = Math.min(stage, FLOW.length);
+
+  async function handleResult(data, sentLabel) {
+    const result = (data && data.result) || data || {};
+    if (data && data.store) setStore(data.store);
+    recordTraceFromResult(result, { phone, via: sentLabel });
+    if (result.order) setStage((s) => Math.max(s, result.order.version > 1 ? 5 : 4));
+    else setStage((s) => Math.max(s, 3));
+    setMessages((m) => [...m, { who: 'shop', text: result.reply || 'Done.', order: result.order || null, time: nowTime() }]);
+  }
+
+  async function sendMessage(msgText) {
+    const v = (msgText != null ? msgText : text).trim();
+    if (!v || busy) return;
+    setText('');
+    setMessages((m) => [...m, { who: 'customer', text: v, time: nowTime() }]);
+    setStage((s) => Math.max(s, 1));
+    setBusy(true);
+    try {
+      const data = await apiCall({ action: 'message', store: loadLocalStore(), phone, message: v });
+      await handleResult(data, 'text');
+    } catch {
+      setMessages((m) => [...m, { who: 'shop', text: 'The shop desk could not be reached just now. Please try again.', time: nowTime() }]);
+    } finally { setBusy(false); }
+  }
+
+  function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result).split(',')[1] || '');
+      r.onerror = reject;
+      r.readAsDataURL(file);
+    });
+  }
+
+  async function sendFile(kind, e) {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file || busy) return;
+    setMessages((m) => [...m, { who: 'customer', text: kind === 'audio' ? 'Voice note sent' : 'Photo of my list sent', time: nowTime() }]);
+    setStage((s) => Math.max(s, 1));
+    setBusy(true);
+    try {
+      const b64 = await fileToBase64(file);
+      const payload = kind === 'audio'
+        ? { action: 'audio', store: loadLocalStore(), phone, audio: b64, filename: file.name }
+        : { action: 'image', store: loadLocalStore(), phone, image: b64, filename: file.name };
+      const data = await apiCall(payload);
+      await handleResult(data, kind);
+    } catch {
+      setMessages((m) => [...m, { who: 'shop', text: 'That file could not be read. Please try sending it again.', time: nowTime() }]);
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="wrap">
+      <div className="pagehead rv">
+        <h2>Customer Chat</h2>
+        <p>What would you like to order? Type your list, record a voice note, or attach a photo of a handwritten list. Urdu, English, and Roman Urdu all work here.</p>
+      </div>
+
+      <div className="chatgrid">
+        <section className="chat rv" style={{ '--d': '60ms' }}>
+          <div className="chat-head">
+            <div className="avatar">{initials(customer ? customer.name : 'Tariq Mahmood')}</div>
+            <div>
+              <h3>{customer ? customer.name : 'Tariq Mahmood'}</h3>
+              <p>{phone} · {customer ? (customer.type || 'Household') + ' customer' : 'Household customer'}</p>
+            </div>
+            <div className="sp" />
+            <span className="livechip"><i />WhatsApp connected</span>
+          </div>
+          <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--line)', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <label htmlFor="custSel" style={{ fontSize: '12px', fontWeight: 800, letterSpacing: '.6px', textTransform: 'uppercase', color: 'var(--g800)' }}>Ordering as</label>
+            <select id="custSel" className="custselect" value={phone} onChange={(e) => { setPhone(e.target.value); setMessages([]); setStage(0); }}>
+              {customers.length === 0 && <option value={DEFAULT_PHONE}>Tariq Mahmood · +92-300-5550192</option>}
+              {customers.map((c) => <option key={c.phone} value={c.phone}>{c.name} · {c.phone}</option>)}
+            </select>
+          </div>
+
+          <div className="chat-body" ref={bodyRef}>
+            <div className="daychip">Today</div>
+            {messages.length === 0 && (
+              <div className="emptybox">
+                <h3>What would you like to order?</h3>
+                <p>Type your list, record a voice note, or attach a photo of a handwritten list.</p>
+                <div className="examplechips">
+                  {EXAMPLES.map((ex) => <button key={ex} type="button" onClick={() => sendMessage(ex)}>{ex}</button>)}
+                </div>
+              </div>
+            )}
+            {messages.map((m, i) => (
+              <div className="msg" key={i}>
+                <div className={'bubble ' + (m.who === 'customer' ? 'in' : 'out')}>
+                  {m.text && <p className={m.who === 'customer' ? 'msgtext' : 'botlead'}>{m.text}</p>}
+                  {m.order && <OrderCard order={m.order} customer={customer} />}
+                  <div className="time">{m.time}</div>
+                </div>
+              </div>
+            ))}
+            {busy && <div className="typing" aria-label="Shop is typing"><i /><i /><i /></div>}
+          </div>
+
+          <div className="chat-input">
+            <button className="ibtn" type="button" title="Photo of your list" aria-label="Photo of your list" onClick={() => imageRef.current && imageRef.current.click()}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z" /><circle cx="12" cy="13" r="3.5" /></svg>
+            </button>
+            <input type="text" placeholder="Type your order..." value={text} onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') sendMessage(); }} aria-label="Type your order" />
+            <button className="ibtn" type="button" title="Hold to record a voice note" aria-label="Voice note" onClick={() => audioRef.current && audioRef.current.click()}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><path d="M12 19v3" /></svg>
+            </button>
+            <button className="ibtn send" type="button" title="Send" aria-label="Send" onClick={() => sendMessage()}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#FFF9EA" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m22 2-7 20-4-9-9-4Z" /><path d="M22 2 11 13" /></svg>
+            </button>
+            <input ref={audioRef} type="file" accept="audio/*" hidden onChange={(e) => sendFile('audio', e)} />
+            <input ref={imageRef} type="file" accept="image/*" hidden onChange={(e) => sendFile('image', e)} />
+          </div>
+          <div className="underinput">One clear question at a time. We never guess on prices.</div>
+        </section>
+
+        <aside className="rail">
+          <div className="railsec rv" style={{ '--d': '120ms' }}>
+            <h3><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#166534" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2" /></svg>Live order summary</h3>
+            <p className="sub">{latestOrder ? latestOrder.id + ' · ' : ''}{customer ? customer.name : 'Tariq Mahmood'} · updates as the chat moves</p>
+            {FLOW.map((f, i) => (
+              <div key={f.b} className={'flowstep' + (i < doneSteps ? ' done' : '')}>
+                <span className="fd">{i + 1}</span>
+                <div><b>{f.b}</b><p>{f.p}</p></div>
+              </div>
+            ))}
+            <div className="railtotal"><span>Order total</span><b>{latestOrder ? rs(latestOrder.total) : 'Rs 0'}</b></div>
+          </div>
+
+          <div className="railsec rv" style={{ '--d': '180ms' }}>
+            <h3><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#166534" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" /></svg>Customer memory</h3>
+            <p className="sub">What the shop remembers about {customer ? customer.name.split(' ')[0] : 'this customer'}</p>
+            {customer ? (
+              <>
+                <div className="kv"><span>Credit balance</span><b>{rs(customer.credit_balance)}</b></div>
+                <div className="kv"><span>Credit limit</span><b>{rs(customer.credit_limit)}</b></div>
+                <div className="kv" style={{ display: 'block' }}>
+                  <span>Credit used</span>
+                  <div className="meter" style={{ marginTop: '8px' }}><i style={{ width: Math.min(100, customer.credit_limit ? (customer.credit_balance / customer.credit_limit) * 100 : 0) + '%' }} /></div>
+                </div>
+                {customer.last_order && <div className="kv"><span>Last order</span><b>{customer.last_order.days_ago} days ago · {(customer.last_order.lines || []).length} items</b></div>}
+              </>
+            ) : <p className="sub">Loading customer memory.</p>}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

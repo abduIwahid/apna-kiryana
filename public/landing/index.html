@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apna Kiryana — 3D Store Concept</title>
+<style>
+  @font-face { font-family:'Plus Jakarta Sans'; src:url('pjs-500.woff2') format('woff2'); font-weight:500; }
+  @font-face { font-family:'Plus Jakarta Sans'; src:url('pjs-700.woff2') format('woff2'); font-weight:700; }
+  @font-face { font-family:'Plus Jakarta Sans'; src:url('pjs-800.woff2') format('woff2'); font-weight:800; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html { scroll-behavior:auto; }
+  body {
+    font-family:'Plus Jakarta Sans', Arial, sans-serif;
+    background:#F2DFBA;
+    height:560vh;
+    overflow-x:hidden;
+    color:#0B3820;
+  }
+  #stage { position:fixed; inset:0; z-index:1; }
+  #stage canvas { display:block; }
+  .vignette {
+    position:fixed; inset:0; z-index:2; pointer-events:none;
+    background:radial-gradient(ellipse at center, rgba(0,0,0,0) 58%, rgba(43,26,4,0.28) 100%);
+  }
+  .overlay { position:fixed; z-index:3; pointer-events:none; }
+  /* Act 1 — street side */
+  #act1 {
+    top:4.2%; left:0; right:0; text-align:center; padding:0 20px;
+  }
+  #act1 .kicker {
+    display:inline-block; font-size:12px; font-weight:700; letter-spacing:3px;
+    color:#FFFDF6; background:#166534; padding:7px 14px; border-radius:999px;
+    text-transform:uppercase;
+  }
+  #act1 h1 {
+    margin-top:16px; font-size:clamp(30px, 5.2vw, 58px); font-weight:800;
+    line-height:1.08; color:#0B3820;
+    text-shadow:0 2px 0 rgba(255,253,246,0.55);
+  }
+  #act1 h1 .accent { color:#C8432B; }
+  #act1 p {
+    margin:14px auto 0; max-width:520px; font-size:clamp(14px, 1.6vw, 18px);
+    font-weight:500; color:#3D5546; line-height:1.5;
+  }
+  #hint {
+    left:0; right:0; bottom:34px; text-align:center;
+    font-size:12.5px; font-weight:700; letter-spacing:2.5px; text-transform:uppercase; color:#0B3820;
+  }
+  #hint .arrow { display:block; font-size:19px; margin-top:5px; letter-spacing:0; }
+  /* Act 2 — inside */
+  #act2 { top:7%; left:0; right:0; text-align:center; padding:0 20px; opacity:0; }
+  #act2 h2 {
+    font-size:clamp(27px, 4.4vw, 48px); font-weight:800; line-height:1.1; color:#FFF6DF;
+    text-shadow:0 2px 18px rgba(30,16,0,0.55);
+  }
+  #act2 p {
+    margin-top:11px; font-size:clamp(13.5px, 1.5vw, 17px); font-weight:500; color:#FFE9B8;
+    text-shadow:0 1px 10px rgba(30,16,0,0.6);
+  }
+  /* Order card */
+  #card {
+    right:26px; bottom:26px; width:min(318px, calc(100vw - 40px));
+    background:#FFFDF6; border-radius:16px; padding:17px 18px 15px;
+    box-shadow:0 18px 44px rgba(24,12,0,0.38);
+    opacity:0; transform:translateY(26px);
+    text-align:left;
+  }
+  #card .row1 { display:flex; justify-content:space-between; align-items:center; }
+  #card .who { font-weight:800; font-size:15.5px; color:#0B3820; }
+  #card .pill {
+    font-size:10.5px; font-weight:800; letter-spacing:1.2px; color:#FFFDF6;
+    background:#166534; border-radius:999px; padding:5px 10px;
+  }
+  #card .sub { margin-top:3px; font-size:12px; color:#7A8A7E; font-weight:500; }
+  #card .lines { margin-top:11px; border-top:1px dashed #E4DCC6; padding-top:9px; }
+  #card .line { display:flex; justify-content:space-between; font-size:13px; font-weight:500; color:#3D5546; padding:2.5px 0; }
+  #card .note { font-size:11.5px; color:#C8432B; font-weight:700; margin-top:5px; }
+  #card .total {
+    display:flex; justify-content:space-between; margin-top:10px; padding-top:10px;
+    border-top:1px solid #E4DCC6; font-weight:800; font-size:16px; color:#0B3820;
+  }
+  #card .total .amt { color:#166534; }
+  .badge {
+    position:fixed; z-index:4; top:16px; left:16px; pointer-events:none;
+    font-size:10.5px; font-weight:800; letter-spacing:2px; color:#FFFDF6;
+    background:rgba(11,56,32,0.78); padding:7px 12px; border-radius:999px;
+  }
+  @media (max-width:640px) {
+    #card { right:50%; transform:translate(50%, 26px); bottom:18px; }
+    #hint { bottom:22px; }
+  }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div class="vignette"></div>
+<div class="badge">3D CONCEPT PREVIEW</div>
+
+<div class="overlay" id="act1">
+  <span class="kicker">Apna Kiryana</span>
+  <h1>Your neighbourhood shop,<br>now on <span class="accent">WhatsApp.</span></h1>
+  <p>Order by text, voice note or a photo of your list. The shop remembers you, checks stock and confirms in seconds.</p>
+</div>
+<div class="overlay" id="hint">Scroll to step inside<span class="arrow">&#8595;</span></div>
+
+<div class="overlay" id="act2">
+  <h2>Step inside. You order,<br>we handle the rest.</h2>
+  <p>Live stock, fair prices and your usual brands, remembered every time.</p>
+</div>
+
+<div class="overlay" id="card">
+  <div class="row1"><span class="who">Tariq Mahmood</span><span class="pill">CONFIRMED</span></div>
+  <div class="sub">WhatsApp order &middot; just now</div>
+  <div class="lines">
+    <div class="line"><span>Super Kernel Basmati, 2 kg</span><span>Rs 640</span></div>
+    <div class="line"><span>Farm Fresh Eggs, 1.5 dozen</span><span>Rs 540</span></div>
+    <div class="line"><span>Tarang Milk, 1 pack</span><span>Rs 270</span></div>
+    <div class="note">Olper's was out of stock. Tarang is Rs 20 cheaper.</div>
+  </div>
+  <div class="total"><span>Total</span><span class="amt">Rs 1,450</span></div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/market-data.js"></script>
+<script>
+(function () {
+  var stage = document.getElementById('stage');
+
+  /* ---------- renderer / scene / camera ---------- */
+  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  stage.appendChild(renderer.domElement);
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xF2DFBA);
+  scene.fog = new THREE.Fog(0xF2DFBA, 20, 44);
+
+  var camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 120);
+
+  /* ---------- lights ---------- */
+  scene.add(new THREE.HemisphereLight(0xFFF3D6, 0x8A6B48, 0.85));
+  var sun = new THREE.DirectionalLight(0xFFE3B3, 0.85);
+  sun.position.set(6, 10, 9);
+  scene.add(sun);
+  var lanternLight = new THREE.PointLight(0xFFB84D, 0.9, 10);
+  lanternLight.position.set(2.9, 2.7, 1.8);
+  scene.add(lanternLight);
+  var bulbLight = new THREE.PointLight(0xFFC95E, 0.85, 13);
+  bulbLight.position.set(0, 3.0, -5.5);
+  scene.add(bulbLight);
+  var doorGlowLight = new THREE.PointLight(0xFFB84D, 0.55, 7);
+  doorGlowLight.position.set(0, 1.8, -1.2);
+  scene.add(doorGlowLight);
+
+  /* ---------- canvas texture helpers ---------- */
+  function makeTex(w, h, draw, repeatX, repeatY) {
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    draw(c.getContext('2d'), w, h);
+    var t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding;
+    if (repeatX) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeatX, repeatY || 1); }
+    return t;
+  }
+  var woodTex = makeTex(256, 256, function (g, w, h) {
+    g.fillStyle = '#9A6B38'; g.fillRect(0, 0, w, h);
+    for (var i = 0; i < 46; i++) {
+      g.strokeStyle = 'rgba(70,42,14,' + (0.05 + Math.random() * 0.13) + ')';
+      g.lineWidth = 1 + Math.random() * 2.4;
+      var y = Math.random() * h;
+      g.beginPath(); g.moveTo(0, y);
+      g.bezierCurveTo(w * 0.3, y + 5, w * 0.7, y - 5, w, y);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(60,36,10,0.35)'; g.fillRect(0, 0, w, 3); g.fillRect(0, h - 3, w, 3);
+  }, 1, 1);
+  var awningTex = makeTex(256, 128, function (g, w, h) {
+    for (var x = 0; x < w; x += 32) {
+      g.fillStyle = '#166534'; g.fillRect(x, 0, 16, h);
+      g.fillStyle = '#FAF5E9'; g.fillRect(x + 16, 0, 16, h);
+    }
+    g.fillStyle = 'rgba(0,0,0,0.10)'; g.fillRect(0, h - 14, w, 14);
+  }, 5, 1);
+  var signTex = makeTex(1024, 176, function (g, w, h) {
+    g.fillStyle = '#0B3820'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#E8930C'; g.lineWidth = 5; g.strokeRect(12, 12, w - 24, h - 24);
+    g.fillStyle = '#FFF6DF'; g.textAlign = 'center';
+    g.font = '800 84px "Plus Jakarta Sans", Arial, sans-serif';
+    g.fillText('APNA KIRYANA', w / 2, 96);
+    g.fillStyle = '#FFC95E';
+    g.font = '700 30px "Plus Jakarta Sans", Arial, sans-serif';
+    g.fillText('K I R Y A N A   &   W H O L E S A L E', w / 2, 142);
+  });
+  var windowTex = makeTex(512, 384, function (g, w, h) {
+    var grad = g.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, '#FFE9B0'); grad.addColorStop(1, '#F5A83D');
+    g.fillStyle = grad; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(59,32,8,0.88)';
+    function jar(x, y, jw, jh) {
+      g.beginPath();
+      g.moveTo(x, y + jh); g.lineTo(x, y + 14);
+      g.quadraticCurveTo(x, y, x + 10, y); g.lineTo(x + jw - 10, y);
+      g.quadraticCurveTo(x + jw, y, x + jw, y + 14); g.lineTo(x + jw, y + jh);
+      g.closePath(); g.fill();
+      g.fillRect(x - 3, y - 8, jw + 6, 9);
+    }
+    jar(46, 120, 74, 120); jar(150, 96, 92, 144); jar(268, 128, 66, 112); jar(362, 104, 84, 136);
+    g.fillStyle = 'rgba(59,32,8,0.92)'; g.fillRect(0, 258, w, 10);
+    jar(70, 292, 60, 66); jar(160, 284, 76, 74); jar(268, 296, 58, 62); jar(356, 286, 72, 72);
+    g.fillStyle = '#0B3820';
+    g.fillRect(w / 2 - 7, 0, 14, h); g.fillRect(0, 0, w, 12); g.fillRect(0, h - 12, w, 12);
+    g.fillRect(0, 0, 12, h); g.fillRect(w - 12, 0, 12, h);
+  });
+  var doorGlowTex = makeTex(256, 384, function (g, w, h) {
+    var grad = g.createRadialGradient(w / 2, h * 0.62, 18, w / 2, h * 0.55, w * 0.95);
+    grad.addColorStop(0, '#FFEFC4'); grad.addColorStop(0.55, '#FFBE55'); grad.addColorStop(1, '#C97A1E');
+    g.fillStyle = grad; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(59,32,8,0.35)';
+    g.fillRect(0, h * 0.30, w, 7); g.fillRect(0, h * 0.58, w, 7);
+  });
+  var boardTex = makeTex(256, 176, function (g, w, h) {
+    g.fillStyle = '#FFF6DF'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#0B3820'; g.lineWidth = 8; g.strokeRect(6, 6, w - 12, h - 12);
+    g.fillStyle = '#0B3820'; g.textAlign = 'center';
+    g.font = '800 40px "Plus Jakarta Sans", Arial, sans-serif';
+    g.fillText('BASMATI', w / 2, 66);
+    g.fillStyle = '#C8432B';
+    g.font = '800 44px "Plus Jakarta Sans", Arial, sans-serif';
+    g.fillText('Rs 320', w / 2, 122);
+    g.fillStyle = '#0B3820'; g.font = '700 24px "Plus Jakarta Sans", Arial, sans-serif';
+    g.fillText('per kg', w / 2, 154);
+  });
+
+  /* ---------- materials ---------- */
+  function std(color, opts) {
+    var m = new THREE.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.92, metalness: 0.0 }, opts || {}));
+    return m;
+  }
+  var M = {
+    cream: std(0xF1E6CE), creamDark: std(0xE2D0AC), plinth: std(0xC9AF83),
+    green: std(0x166534), greenDark: std(0x0B3820), amber: std(0xE8930C),
+    wood: new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.9 }),
+    woodDark: std(0x6E4A22), burlap: std(0xB98A4A), grain: std(0xE8C87A),
+    road: std(0x97836A), pave: std(0xD8C39C), ground: std(0xC9B18C),
+    ceil: std(0xE9DCBE), wallIn: std(0xEFE3C8)
+  };
+  function box(w, h, d, mat, x, y, z, parent) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    (parent || scene).add(m);
+    return m;
+  }
+  function cyl(rt, rb, h, mat, x, y, z, parent, seg) {
+    var m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 18), mat);
+    m.position.set(x, y, z);
+    (parent || scene).add(m);
+    return m;
+  }
+
+  /* ---------- street ---------- */
+  var ground = new THREE.Mesh(new THREE.PlaneGeometry(90, 70), M.ground);
+  ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.02, 6);
+  scene.add(ground);
+  var pave = new THREE.Mesh(new THREE.PlaneGeometry(30, 3.4), M.pave);
+  pave.rotation.x = -Math.PI / 2; pave.position.set(0, 0.0, 1.95);
+  scene.add(pave);
+  var road = new THREE.Mesh(new THREE.PlaneGeometry(90, 9), M.road);
+  road.rotation.x = -Math.PI / 2; road.position.set(0, 0.0, 8.1);
+  scene.add(road);
+  // neighbouring buildings for street depth
+  box(6.5, 7.5, 6, std(0xE4D3B3), -10.2, 3.75, -1.5);
+  box(6.5, 6.2, 6, std(0xDCC7A4), 10.2, 3.1, -1.2);
+  box(5, 5.4, 5, std(0xDFCDA6), -13.2, 2.7, 3.2);
+  box(5, 4.6, 5, std(0xD8C298), 13.2, 2.3, 3.6);
+
+  /* ---------- shop facade (front face at z = 0.25) ---------- */
+  var shop = new THREE.Group(); scene.add(shop);
+  box(4.9, 5.2, 0.5, M.cream, -3.55, 2.6, 0, shop);          // left wall segment
+  box(4.9, 5.2, 0.5, M.cream, 3.55, 2.6, 0, shop);           // right wall segment
+  box(2.2, 1.8, 0.5, M.cream, 0, 4.3, 0, shop);              // lintel over door
+  box(12, 0.35, 0.56, M.plinth, 0, 0.17, 0, shop);          // plinth
+  box(12, 0.28, 0.6, M.greenDark, 0, 5.32, 0, shop);        // roof band
+  // door frame + glowing opening
+  box(0.18, 3.4, 0.62, M.greenDark, -1.18, 1.7, 0, shop);
+  box(0.18, 3.4, 0.62, M.greenDark, 1.18, 1.7, 0, shop);
+  box(2.55, 0.18, 0.62, M.greenDark, 0, 3.48, 0, shop);
+  var doorGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3.4),
+    new THREE.MeshBasicMaterial({ map: doorGlowTex, transparent: true }));
+  doorGlow.position.set(0, 1.7, -0.9); shop.add(doorGlow);
+  // signboard (hover target)
+  var signBoardMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.85, emissive: 0xE8930C, emissiveIntensity: 0 });
+  box(8.6, 1.3, 0.16, M.greenDark, 0, 4.62, 0.3, shop);
+  var signBoard = new THREE.Mesh(new THREE.BoxGeometry(8.3, 1.14, 0.1), signBoardMat);
+  signBoard.position.set(0, 4.62, 0.4); shop.add(signBoard);
+  // awning
+  var awning = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.07, 2.1),
+    new THREE.MeshStandardMaterial({ map: awningTex, roughness: 0.95 }));
+  awning.position.set(0, 3.32, 1.12); awning.rotation.x = 0.42; shop.add(awning);
+  var valance = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.34, 0.05),
+    new THREE.MeshStandardMaterial({ map: awningTex, roughness: 0.95 }));
+  valance.position.set(0, 3.02, 2.08); shop.add(valance);
+  cyl(0.035, 0.035, 3.0, M.greenDark, -5.0, 1.5, 2.05, shop, 8);
+  cyl(0.035, 0.035, 3.0, M.greenDark, 5.0, 1.5, 2.05, shop, 8);
+  // windows with jar silhouettes
+  [-3.55, 3.55].forEach(function (wx) {
+    box(2.7, 2.0, 0.14, M.greenDark, wx, 1.95, 0.27, shop);
+    var win = new THREE.Mesh(new THREE.PlaneGeometry(2.45, 1.78),
+      new THREE.MeshBasicMaterial({ map: windowTex }));
+    win.position.set(wx, 1.95, 0.35); shop.add(win);
+  });
+  // hanging price board
+  var board = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.78, 0.05),
+    new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.9 }));
+  board.position.set(-1.95, 2.55, 1.0); board.rotation.y = 0.3; shop.add(board);
+  cyl(0.012, 0.012, 0.55, M.woodDark, -1.95, 3.2, 1.0, shop, 6);
+  // lantern
+  cyl(0.012, 0.012, 0.5, M.greenDark, 2.9, 3.35, 1.75, shop, 6);
+  cyl(0.09, 0.12, 0.2, M.greenDark, 2.9, 3.0, 1.75, shop, 10);
+  var lanternBulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10),
+    new THREE.MeshBasicMaterial({ color: 0xFFD98A }));
+  lanternBulb.position.set(2.9, 2.88, 1.75); shop.add(lanternBulb);
+
+  /* ---------- crates with produce (hover targets) ---------- */
+  var crates = [];
+  function crate(x, z, ry, stacked) {
+    var g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+    box(0.95, 0.5, 0.95, M.wood, 0, 0.25, 0, g);
+    if (stacked) box(0.95, 0.5, 0.95, M.wood, 0.05, 0.75, 0.02, g);
+    var topY = stacked ? 1.06 : 0.56;
+    var cols = [0xE8821E, 0xC8432B, 0x7FA653, 0xE8C87A];
+    for (var i = 0; i < 8; i++) {
+      var s = new THREE.Mesh(new THREE.SphereGeometry(0.155, 12, 10),
+        std(cols[i % 4], { roughness: 0.55 }));
+      s.position.set(-0.26 + (i % 4) * 0.18 + (Math.random() * 0.04 - 0.02),
+        topY, -0.18 + Math.floor(i / 4) * 0.3);
+      g.add(s);
+    }
+    crates.push(g);
+    return g;
+  }
+  crate(-2.5, 1.35, 0.15, true);
+  crate(-3.6, 1.1, -0.1, false);
+  crate(2.6, 1.3, -0.2, false);
+  crate(3.7, 1.5, 0.25, true);
+
+  /* ---------- interior ---------- */
+  var floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 10.5),
+    new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.9 }));
+  floor.material.map = woodTex.clone(); floor.material.map.repeat.set(3, 3);
+  floor.material.map.wrapS = floor.material.map.wrapT = THREE.RepeatWrapping;
+  floor.material.map.needsUpdate = true;
+  floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.01, -5.2);
+  scene.add(floor);
+  box(12, 0.15, 10.5, M.ceil, 0, 4.62, -5.2);                        // ceiling
+  var wallL = box(0.15, 4.6, 10.5, M.wallIn, -6, 2.3, -5.2);
+  var wallR = box(0.15, 4.6, 10.5, M.wallIn, 6, 2.3, -5.2);
+  box(12, 4.6, 0.15, M.wallIn, 0, 2.3, -10.4);                       // back wall
+  // market photo panel on the back wall (loaded below, canvas fallback)
+  var panelMat = new THREE.MeshStandardMaterial({ color: 0xD8B98A, roughness: 1 });
+  var panel = new THREE.Mesh(new THREE.PlaneGeometry(6.3, 2.6), panelMat);
+  panel.position.set(-1.4, 2.4, -10.3); scene.add(panel);
+  box(6.6, 2.9, 0.08, M.woodDark, -1.4, 2.4, -10.36);
+  if (window.MARKET_DATA_URL) {
+    new THREE.TextureLoader().load(window.MARKET_DATA_URL, function (t) {
+      t.encoding = THREE.sRGBEncoding;
+      panelMat.map = t; panelMat.color.set(0xFFFFFF); panelMat.needsUpdate = true;
+    });
+  }
+  // shelf units
+  var revealItems = [];
+  function registerReveal(m) { m.userData.baseScale = m.scale.clone(); revealItems.push(m); }
+  var jarCols = [0xC8432B, 0xE8930C, 0x7FA653, 0xB98A4A, 0xE8C87A, 0xA34A28];
+  function shelfUnit(x, z, ry) {
+    var g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+    box(0.12, 3.4, 0.5, M.woodDark, -1.7, 1.7, 0, g);
+    box(0.12, 3.4, 0.5, M.woodDark, 1.7, 1.7, 0, g);
+    box(3.6, 0.14, 0.55, M.woodDark, 0, 3.42, 0, g);
+    [0.55, 1.45, 2.35].forEach(function (sy, si) {
+      box(3.5, 0.09, 0.6, M.wood, 0, sy, 0, g);
+      var n = 5 + (si % 2);
+      for (var i = 0; i < n; i++) {
+        var jx = -1.45 + i * (2.9 / (n - 1)) + (Math.random() * 0.05 - 0.025);
+        if (i % 3 === 2) {
+          registerReveal(box(0.34, 0.3, 0.34, std(jarCols[(i + si) % 6]), jx, sy + 0.2, 0, g));
+        } else {
+          registerReveal(cyl(0.15, 0.16, 0.44, std(jarCols[(i + si * 2) % 6], { roughness: 0.35 }), jx, sy + 0.27, 0, g, 14));
+          registerReveal(cyl(0.16, 0.16, 0.05, M.woodDark, jx, sy + 0.51, 0, g, 14));
+        }
+      }
+    });
+    return g;
+  }
+  shelfUnit(-4.4, -6.4, Math.PI / 2.6);
+  shelfUnit(4.6, -7.6, -Math.PI / 2.4);
+  shelfUnit(3.6, -9.85, 0);
+  // sacks on the floor
+  function sack(x, z, s) {
+    var g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s || 1); scene.add(g);
+    cyl(0.3, 0.44, 0.72, M.burlap, 0, 0.36, 0, g, 14);
+    var top = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.grain);
+    top.position.y = 0.7; top.scale.y = 0.45; g.add(top);
+    registerReveal(g);
+    return g;
+  }
+  sack(-3.1, -3.4, 1); sack(-2.2, -3.9, 0.85); sack(3.4, -4.4, 1.1); sack(-4.6, -4.6, 0.9);
+  // counter
+  var counter = new THREE.Group(); counter.position.set(1.7, 0, -6.2); counter.rotation.y = -0.22; scene.add(counter);
+  box(3.3, 1.02, 0.95, M.wood, 0, 0.51, 0, counter);
+  box(3.5, 0.08, 1.1, M.woodDark, 0, 1.06, 0, counter);
+  registerReveal(cyl(0.13, 0.14, 0.38, std(0xC8432B, { roughness: 0.35 }), -1.1, 1.29, 0, counter, 14));
+  registerReveal(cyl(0.13, 0.14, 0.38, std(0x7FA653, { roughness: 0.35 }), -0.65, 1.29, 0, counter, 14));
+  registerReveal(box(0.5, 0.3, 0.4, M.greenDark, 0.9, 1.25, 0, counter));
+  // hanging bulbs
+  [-3, -5.5, -8].forEach(function (bz) {
+    cyl(0.014, 0.014, 1.4, M.greenDark, 0, 3.95, bz, scene, 6);
+    var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10),
+      new THREE.MeshBasicMaterial({ color: 0xFFD98A }));
+    bulb.position.set(0, 3.2, bz); scene.add(bulb);
+  });
+  // dust motes
+  var MOTES = 220, moteBase = new Float32Array(MOTES * 3), moteSeed = new Float32Array(MOTES);
+  var motePos = new Float32Array(MOTES * 3);
+  for (var i = 0; i < MOTES; i++) {
+    moteBase[i * 3] = -5 + Math.random() * 10;
+    moteBase[i * 3 + 1] = 0.3 + Math.random() * 3.9;
+    moteBase[i * 3 + 2] = -9.6 + Math.random() * 9;
+    moteSeed[i] = Math.random() * Math.PI * 2;
+  }
+  var moteGeo = new THREE.BufferGeometry();
+  moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+  var moteSprite = makeTex(64, 64, function (g, w, h) {
+    var rg = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+    rg.addColorStop(0, 'rgba(255,233,184,1)');
+    rg.addColorStop(0.4, 'rgba(255,233,184,0.5)');
+    rg.addColorStop(1, 'rgba(255,233,184,0)');
+    g.fillStyle = rg; g.fillRect(0, 0, w, h);
+  });
+  var motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({
+    map: moteSprite, color: 0xFFE9B8, size: 0.09, transparent: true, opacity: 0.55,
+    depthWrite: false, sizeAttenuation: true
+  }));
+  scene.add(motes);
+  // staggered reveal: delay per item from its distance to the interior centre,
+  // so jars ripple outward from the middle of the shop as the camera settles in
+  scene.updateMatrixWorld(true);
+  var revealCentre = new THREE.Vector3(0, 1.4, -6.5);
+  revealItems.forEach(function (m) {
+    var wp = new THREE.Vector3();
+    m.getWorldPosition(wp);
+    m.userData.delay = 0.52 + wp.distanceTo(revealCentre) * 0.018;
+    m.scale.copy(m.userData.baseScale).multiplyScalar(0.0001);
+  });
+
+  /* ---------- camera path ---------- */
+  var posCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 2.55, 18), new THREE.Vector3(0, 2.15, 11.5),
+    new THREE.Vector3(0, 1.95, 5.5), new THREE.Vector3(0, 1.82, 1.6),
+    new THREE.Vector3(0, 1.75, -1.2), new THREE.Vector3(0.3, 1.8, -3.6),
+    new THREE.Vector3(0.75, 1.85, -5.4)
+  ]);
+  var lookCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 1.85, 0), new THREE.Vector3(0, 2.0, -1),
+    new THREE.Vector3(0, 1.9, -3), new THREE.Vector3(0, 1.75, -6),
+    new THREE.Vector3(-0.3, 1.6, -8.5), new THREE.Vector3(-0.7, 1.5, -10),
+    new THREE.Vector3(-0.9, 1.45, -10)
+  ]);
+
+  /* ---------- interaction: mouse parallax (plain lerp) + hover ---------- */
+  var mouseNX = 0, mouseNY = 0, offX = 0, offY = 0;
+  window.addEventListener('pointermove', function (e) {
+    mouseNX = (e.clientX / window.innerWidth) * 2 - 1;
+    mouseNY = (e.clientY / window.innerHeight) * 2 - 1;
+  });
+  var raycaster = new THREE.Raycaster(), pointerV = new THREE.Vector2();
+  var hoverTargets = [signBoard].concat(crates);
+  var hovered = null;
+  window.addEventListener('pointermove', function (e) {
+    pointerV.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  });
+
+  /* ---------- overlay choreography ---------- */
+  var elAct1 = document.getElementById('act1'), elHint = document.getElementById('hint'),
+      elAct2 = document.getElementById('act2'), elCard = document.getElementById('card');
+  function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+  function seg(p, a, b) { return clamp01((p - a) / (b - a)); }
+
+  /* ---------- resize / responsive ---------- */
+  function applyResponsive() {
+    var w = window.innerWidth, h = window.innerHeight, aspect = w / h;
+    renderer.setSize(w, h);
+    camera.aspect = aspect;
+    camera.fov = aspect < 0.9 ? 78 : (aspect < 1.3 ? 68 : 60);
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', applyResponsive);
+  applyResponsive();
+
+  /* ---------- headline letter scramble (settles once, on arrival) ---------- */
+  var kick = document.querySelector('#act1 .kicker');
+  var kickText = kick.textContent;
+  kick.textContent = '';
+  var kickSpans = [];
+  kickText.split('').forEach(function (ch) {
+    var s = document.createElement('span');
+    s.textContent = ch;
+    kick.appendChild(s);
+    kickSpans.push({ el: s, ch: ch });
+  });
+  var GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  var scrambleStart = null;
+  function scrambleTick(now) {
+    if (!scrambleStart) scrambleStart = now;
+    var el = now - scrambleStart, n = kickSpans.length;
+    kickSpans.forEach(function (o, i) {
+      if (o.ch === ' ') return;
+      var settleAt = (i + 1) / n * 430;
+      o.el.textContent = el >= settleAt ? o.ch : GLYPHS[Math.floor(Math.random() * 26)];
+    });
+    if (el < 640) requestAnimationFrame(scrambleTick);
+    else kickSpans.forEach(function (o) { o.el.textContent = o.ch; });
+  }
+  setTimeout(function () { requestAnimationFrame(scrambleTick); }, 650);
+
+  /* ---------- main loop ---------- */
+  var clock = new THREE.Clock();
+  var smoothP = 0;
+  function progress() {
+    var max = document.body.scrollHeight - window.innerHeight;
+    return max > 0 ? clamp01(window.scrollY / max) : 0;
+  }
+  function animate() {
+    requestAnimationFrame(animate);
+    var t = clock.getElapsedTime();
+    // smooth scroll sync: the camera glides toward the scroll position and
+    // settles, never rigidly locked to scrollY, no spring overshoot
+    var targetP = progress();
+    smoothP += (targetP - smoothP) * 0.08;
+    if (Math.abs(targetP - smoothP) < 0.0004) smoothP = targetP;
+    window.__targetP = targetP;
+    window.__camP = smoothP;
+    var p = smoothP;
+    var pe = p + (p * p * (3 - 2 * p) - p) * 0.25;   // mild easing blend
+    var pos = posCurve.getPoint(pe), look = lookCurve.getPoint(pe);
+    offX += (mouseNX - offX) * 0.05;
+    offY += (mouseNY - offY) * 0.05;
+    var portrait = camera.aspect < 0.9;
+    camera.position.set(pos.x + offX * 0.4, pos.y - offY * 0.22, pos.z + (portrait ? 1.6 : 0));
+    look.x += offX * 0.7; look.y -= offY * 0.3;
+    camera.lookAt(look);
+    // the doorway glow dissolves as the camera reaches it, so passing
+    // through reads as entering the lit interior, never a flat wall
+    doorGlow.material.opacity = clamp01((camera.position.z - 0.1) / 1.9);
+    // dust drift
+    for (var i = 0; i < MOTES; i++) {
+      motePos[i * 3] = moteBase[i * 3] + Math.sin(t * 0.22 + moteSeed[i]) * 0.22;
+      motePos[i * 3 + 1] = moteBase[i * 3 + 1] + Math.sin(t * 0.16 + moteSeed[i] * 1.7) * 0.16;
+      motePos[i * 3 + 2] = moteBase[i * 3 + 2] + Math.cos(t * 0.19 + moteSeed[i]) * 0.22;
+    }
+    moteGeo.attributes.position.needsUpdate = true;
+    // staggered shelf reveal, driven by the same scroll progress
+    for (var r = 0; r < revealItems.length; r++) {
+      var rm = revealItems[r];
+      var rf = seg(p, rm.userData.delay, rm.userData.delay + 0.11);
+      var re = 1 - Math.pow(1 - rf, 3);
+      rm.scale.copy(rm.userData.baseScale).multiplyScalar(Math.max(re, 0.0001));
+    }
+    // hover highlight (raycast, lerped emissive / scale)
+    raycaster.setFromCamera(pointerV, camera);
+    var hits = raycaster.intersectObjects(hoverTargets, true);
+    var hitRoot = null;
+    if (hits.length) {
+      var o = hits[0].object;
+      while (o && hoverTargets.indexOf(o) === -1) o = o.parent;
+      hitRoot = o;
+    }
+    if (hitRoot !== hovered) hovered = hitRoot;
+    var targetGlow = (hovered === signBoard) ? 0.3 : 0.0;
+    signBoardMat.emissiveIntensity += (targetGlow - signBoardMat.emissiveIntensity) * 0.12;
+    crates.forEach(function (c) {
+      var s = (hovered === c) ? 1.05 : 1.0;
+      var cur = c.scale.x + (s - c.scale.x) * 0.12;
+      c.scale.setScalar(cur);
+    });
+    // overlays
+    var o1 = 1 - seg(p, 0.30, 0.48);
+    elAct1.style.opacity = o1;
+    elAct1.style.transform = 'translateY(' + (-30 * seg(p, 0.05, 0.45)) + 'px)';
+    elHint.style.opacity = 1 - seg(p, 0.04, 0.16);
+    var o2 = seg(p, 0.70, 0.84);
+    elAct2.style.opacity = o2;
+    elAct2.style.transform = 'translateY(' + (18 * (1 - o2)) + 'px)';
+    var oc = seg(p, 0.85, 0.97);
+    elCard.style.opacity = oc;
+    var cardShift = 26 * (1 - oc);
+    if (window.innerWidth <= 640) elCard.style.transform = 'translate(50%, ' + cardShift + 'px)';
+    else elCard.style.transform = 'translateY(' + cardShift + 'px)';
+    renderer.render(scene, camera);
+    window.__ready = true;
+  }
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () { animate(); });
+  } else { animate(); }
+})();
+</script>
+</body>
+</html>
+</body>
+</html>

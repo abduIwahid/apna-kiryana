@@ -1,0 +1,1 @@
+{"functions":{"api/run.py":{"includeFiles":["engine/**","data/**"],"maxDuration":60},"api/whatsapp.py":{"includeFiles":["engine/**","data/**"],"maxDuration":60}}}
