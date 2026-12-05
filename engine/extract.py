@@ -83,7 +83,11 @@ order messages written in Urdu, English or Roman Urdu. Output ONLY JSON:
 Rules: keep quantities as spoken numbers (dedh stays 1.5 only if written as a
 number; if written as the word dedh, output quantity 1.5). darjan/dozen as
 unit "dozen". "wohi ... jo pichli baar" means ref_last true. A complaint
-about a past order is intent "complaint" with no items. Never invent items."""
+about a past order is intent "complaint" with no items. A message that
+changes an existing order is intent "edit": quantity changes or removals
+targeting the existing order go in edits (set_qty / remove) with the new
+quantity, never in items, even when the sentence also names the item
+with its new quantity. Never invent items."""
 
 
 def extract_message(text, context_hint="", key=None):

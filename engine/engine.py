@@ -456,7 +456,17 @@ def _process_message(store, phone, text, now_ts=None, extractor=None, trace=None
         return result
 
     # --- post-confirmation edits ------------------------------------------
-    if intent == "edit":
+    # Routing guard: the model sometimes labels an edit as "order" and
+    # parks the quantity change in items (live probe 4,
+    # brain/ML_PROBES.md: "rice 5 kilo kar do aur anday hata do"). A
+    # non-empty edits array plus an existing order this could target
+    # means the message IS an edit, whatever the intent label says;
+    # _handle_edit folds any matching items into set_qty edits. With
+    # no targetable order, today's behaviour stands untouched.
+    if intent == "edit" or (ext.get("edits") and
+                            _edit_target(store, phone_n) is not None):
+        if intent != "edit":
+            trace.flag("edit_routed_by_guard", intent)
         return _handle_edit(store, phone_n, customer, ext, trace, result)
 
     # --- new order ----------------------------------------------------------
@@ -540,6 +550,17 @@ def _process_message(store, phone, text, now_ts=None, extractor=None, trace=None
     return result
 
 
+def _edit_target(store, phone_n):
+    """The customer's latest order if an edit could target it, else
+    None. Packed/delivered orders count as targets: _handle_edit
+    blocks those and alerts the owner (the brief's rule) instead of
+    silently opening a new order. Cancelled orders are not targets."""
+    order = ord_mod.latest_order_for(store, phone_n)
+    if order is None or order["status"] == "cancelled":
+        return None
+    return order
+
+
 def _handle_edit(store, phone_n, customer, ext, trace, result):
     order = ord_mod.latest_order_for(store, phone_n)
     if order is None:
@@ -575,6 +596,31 @@ def _handle_edit(store, phone_n, customer, ext, trace, result):
                                       item["unit"])
             entry["qty"] = norm["qty"]
         resolved.append(entry)
+    # Fold items into edits (probe 4): a quantity change the model
+    # parked in items is a set_qty when it names a line already on the
+    # order, and an addition when it names anything else (apply_edits
+    # supports add). Items that match nothing, or carry no quantity,
+    # are noted in the trace — never dropped silently, and never
+    # allowed to become a new order.
+    order_skus = [l["sku"] for l in order["lines"]]
+    for raw_item in ext.get("items", []):
+        item, _c, _h = cat_mod.match_item(raw_item.get("raw", ""),
+                                          store["catalog"],
+                                          store["corrections"], order_skus)
+        if item is None:
+            trace.flag("edit_item_unmatched", raw_item.get("raw"))
+            continue
+        norm = normalize_quantity(raw_item.get("quantity"),
+                                  raw_item.get("unit"), item["unit"])
+        if norm["qty"] is None:
+            trace.flag("edit_item_no_qty", raw_item.get("raw"))
+            continue
+        action = "set_qty" if item["sku"] in order_skus else "add"
+        resolved.append({"action": action, "sku": item["sku"],
+                         "qty": norm["qty"]})
+        trace.step("edit_item_folded", {"sku": item["sku"],
+                                        "action": action,
+                                        "qty": norm["qty"]})
     diffs, blocked = ord_mod.apply_edits(store, order, resolved, store["catalog"])
     trace.step("edits_applied", diffs)
     result.update(kind="edit_applied", order=order,

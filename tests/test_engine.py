@@ -84,6 +84,16 @@ FIXTURES = {
             {"raw": "چاول", "quantity": "۲", "unit": "کلو",
              "brand": None, "confidence": 0.93, "ref_last": False}],
         "edits": [], "payment": "cash", "note": None},
+    # Probe 4 live shape (brain/ML_PROBES.md): a Roman-Urdu edit the
+    # model labelled intent "order", with the quantity change parked
+    # in items and only the removal in edits.
+    "rice 5 kilo kar do aur anday hata do": {
+        "intent": "order", "language": "roman_ur", "items": [
+            {"raw": "rice", "quantity": 5, "unit": "kilo",
+             "confidence": 0.99, "ref_last": False}],
+        "edits": [{"action": "remove", "raw": "anday",
+                   "quantity": None, "unit": None}],
+        "payment": "cash", "note": None},
 }
 
 
@@ -395,6 +405,40 @@ class RegressionTest(unittest.TestCase):
         self.assertEqual(len(self.store["traces"]), 1)
         self.assertEqual(self.store["traces"][0]["models"].get("extraction"),
                          eng.extract_mod.EXTRACT_MODEL)
+
+    # Probe 4 (brain/ML_PROBES.md): the model labels the Roman-Urdu
+    # edit "rice 5 kilo kar do aur anday hata do" as intent "order",
+    # parks the quantity change in items and only the removal in
+    # edits. The routing guard must land it on Tariq's open order as
+    # an edit: Rs 1,450 -> Rs 1,870, version 2, no new order.
+    def test_mislabelled_edit_routes_to_open_order(self):
+        self.send(TARIQ, ORDER_MAIN)
+        r = self.send(TARIQ, "ok", ts=1010.0)
+        self.assertEqual(r["order"]["total"], 1450)
+        r = self.send(TARIQ, "rice 5 kilo kar do aur anday hata do",
+                      ts=1020.0)
+        self.assertEqual(r["kind"], "edit_applied")
+        order = r["order"]
+        self.assertEqual(order["version"], 2)
+        # 5 kg rice @320 = 1600 + Tarang 270; eggs gone
+        self.assertEqual(order["total"], 1870)
+        self.assertEqual({l["sku"] for l in order["lines"]},
+                         {"RICE-01", "MILK-02"})
+        self.assertEqual(len(self.store["orders"]), 1)  # no new order
+        types = {d["type"] for d in order["diffs"]}
+        self.assertEqual(types, {"qty_changed", "removed"})
+        self.assertEqual(self.store["catalog"]["RICE-01"]["stock"], 40)
+        self.assertEqual(self.store["catalog"]["EGG-01"]["stock"], 15)
+
+    # Guard boundary: the same extraction from a customer with NO open
+    # order keeps today's behaviour — no crash, and no order is edited
+    # (any order created is a fresh version-1 order with no diffs).
+    def test_edits_without_open_order_are_not_an_edit(self):
+        r = self.send(IMRAN, "rice 5 kilo kar do aur anday hata do")
+        self.assertNotEqual(r["kind"], "edit_applied")
+        for o in self.store["orders"]:
+            self.assertEqual(o["version"], 1)
+            self.assertEqual(o["diffs"], [])
 
 
 class PracticeSequenceTest(unittest.TestCase):
