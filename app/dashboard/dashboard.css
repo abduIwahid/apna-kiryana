@@ -200,3 +200,29 @@ footer p{font-size:12.5px;color:var(--muted);font-weight:600;text-align:center;}
   .veil{display:none!important;}
   .rv{opacity:1!important;transform:none!important;filter:none!important;}
 }
+
+/* ---------- SALES OVERVIEW CHARTS ---------- */
+.charts-grid{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:28px;min-width:0;}
+.chartbox{min-width:0;}
+.chartbox h4{font-size:13px;font-weight:800;color:var(--g800);letter-spacing:.2px;margin-bottom:12px;}
+.chartempty{font-size:13px;font-weight:600;color:var(--muted);padding:10px 0;}
+.bars{display:flex;align-items:flex-end;gap:10px;height:132px;min-width:0;}
+.bar{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px;height:100%;}
+.bval{font-size:10.5px;font-weight:800;color:var(--g800);white-space:nowrap;}
+.btrack{flex:1;width:100%;max-width:44px;display:flex;align-items:flex-end;}
+.btrack i{display:block;width:100%;border-radius:6px 6px 3px 3px;background:linear-gradient(180deg,#1E7A46,var(--g800));transition:height .8s var(--ease);}
+.blab{font-size:10.5px;font-weight:700;color:var(--muted);white-space:nowrap;}
+.stack{display:flex;height:18px;border-radius:99px;overflow:hidden;background:#F0E8D2;min-width:0;}
+.stack i{display:block;height:100%;transition:width .8s var(--ease);}
+.slegend{display:flex;flex-wrap:wrap;gap:7px 14px;margin-top:12px;}
+.slegend span{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--ink,#22301F);}
+.slegend span i{width:9px;height:9px;border-radius:50%;flex:none;}
+.slegend span b{font-weight:800;color:var(--g800);}
+.titem{margin-bottom:11px;}
+.titem:last-child{margin-bottom:0;}
+.trow{display:flex;justify-content:space-between;align-items:baseline;gap:10px;}
+.tnm{font-size:13px;font-weight:700;min-width:0;}
+.tqty{font-size:12px;font-weight:800;color:var(--muted);white-space:nowrap;}
+.tmeter{height:7px;border-radius:99px;background:#F0E8D2;overflow:hidden;margin-top:5px;}
+.tmeter i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--g600),#4ADE80);transition:width .8s var(--ease);}
+@media(max-width:900px){.charts-grid{grid-template-columns:1fr;gap:22px;}}

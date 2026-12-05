@@ -1,11 +1,38 @@
 'use client';
 import './dashboard.css';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ensureStore, saveStore, apiCall } from '../../lib/store.js';
 import { getRole } from '../../lib/roles.js';
 import { initReveals } from '../../lib/reveal.js';
 
 const rs = (n) => 'Rs ' + Number(n || 0).toLocaleString('en-US');
+
+// Animated number: eases from its previous value to the target with the
+// site's motion feel; reduced-motion users get the final value at once.
+function useCountUp(target, dur = 900) {
+  const [val, setVal] = useState(null);
+  const fromRef = useRef(0);
+  useEffect(() => {
+    if (target === null || target === undefined) { setVal(null); return; }
+    const to = Number(target) || 0;
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      fromRef.current = to; setVal(to); return;
+    }
+    const from = fromRef.current;
+    if (from === to) { setVal(to); return; }
+    let raf; const t0 = performance.now();
+    const tick = (t) => {
+      const p = Math.min(1, (t - t0) / dur);
+      const e = 1 - Math.pow(1 - p, 4);
+      const v = Math.round(from + (to - from) * e);
+      setVal(v);
+      if (p < 1) raf = requestAnimationFrame(tick); else fromRef.current = to;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, dur]);
+  return val;
+}
 const digits = (p) => String(p || '').replace(/\D/g, '');
 const NEXT = { new: 'packed', confirmed: 'packed', packed: 'delivered' };
 const NEXTLABEL = { new: 'Pack order', confirmed: 'Pack order', packed: 'Mark delivered' };
@@ -30,6 +57,11 @@ export default function DashboardPage() {
   const [busy, setBusy] = useState('');
   const [role, setRole] = useState('owner');
   const isOwner = role === 'owner';
+  const animRevenue = useCountUp(summary ? summary.revenue : null);
+  const animOrders = useCountUp(summary ? summary.orders : null);
+  const animCredit = useCountUp(summary ? summary.credit_outstanding : null);
+  const [chartsOn, setChartsOn] = useState(false);
+  useEffect(() => { const r = requestAnimationFrame(() => setChartsOn(true)); return () => cancelAnimationFrame(r); }, []);
 
   useEffect(() => { setRole(getRole()); }, []);
 
@@ -60,6 +92,25 @@ export default function DashboardPage() {
     .filter(([, it]) => it.stock <= threshold || it.stock === 0)
     .sort((a, b) => a[1].stock - b[1].stock);
   const openQueue = (store.owner_queue || []).filter((q) => q.status === 'open');
+
+  // ---- Sales overview charts: every number below comes from the live
+  // store the page already loaded. Nothing is hardcoded; empty data
+  // renders an honest empty state instead of bars.
+  const allOrders = store.orders || [];
+  const revOrders = allOrders.filter((o) => Number(o.total) > 0).slice().sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  const maxRev = revOrders.reduce((m, o) => Math.max(m, Number(o.total) || 0), 0) || 1;
+  const statusSegs = COLS.map((c) => ({ label: c.label, color: c.color, count: allOrders.filter((o) => c.match(o.status)).length }))
+    .concat([{ label: 'Owner decision', color: '#B3261E', count: openQueue.length }])
+    .filter((s) => s.count > 0);
+  const statusTotal = statusSegs.reduce((a, s) => a + s.count, 0);
+  const itemMap = {};
+  allOrders.forEach((o) => (o.lines || []).forEach((l) => {
+    const k = l.sku || l.name || 'Item';
+    if (!itemMap[k]) itemMap[k] = { name: l.name || l.sku, qty: 0, unit: l.unit || '' };
+    itemMap[k].qty += Number(l.qty) || 0;
+  }));
+  const topItems = Object.values(itemMap).sort((a, b) => b.qty - a.qty).slice(0, 5);
+  const maxQty = topItems.reduce((m, i) => Math.max(m, i.qty), 0) || 1;
 
   const move = (order) => {
     const next = NEXT[order.status];
@@ -99,10 +150,62 @@ export default function DashboardPage() {
       </div>
 
       <section className="stats">
-        <div className="stat rv"><div><label>Sales today</label><b>{summary ? rs(summary.revenue) : '...'}</b><small>Cash and credit combined</small></div></div>
-        <div className="stat rv"><div><label>Orders today</label><b>{summary ? summary.orders : '...'}</b><small>Confirmed orders so far</small></div></div>
-        <div className="stat rv"><div><label>Credit outstanding</label><b>{summary ? rs(summary.credit_outstanding) : '...'}</b><small>Across all customer accounts</small></div></div>
+        <div className="stat rv"><div><label>Sales today</label><b>{animRevenue === null ? '...' : rs(animRevenue)}</b><small>Cash and credit combined</small></div></div>
+        <div className="stat rv"><div><label>Orders today</label><b>{animOrders === null ? '...' : animOrders}</b><small>Confirmed orders so far</small></div></div>
+        <div className="stat rv"><div><label>Credit outstanding</label><b>{animCredit === null ? '...' : rs(animCredit)}</b><small>Across all customer accounts</small></div></div>
         <div className="stat rv"><div><label>Open owner items</label><b>{openQueue.length}</b><small>{lowItems.length} low-stock alert{lowItems.length === 1 ? '' : 's'}</small></div></div>
+      </section>
+
+      <section className="charts band">
+        <div className="cardhead rv"><h3>Sales overview</h3><div className="sp"></div><span className="livechip"><i></i>From live orders</span></div>
+        <div className="charts-grid">
+          <div className="chartbox rv">
+            <h4>Revenue per order</h4>
+            {revOrders.length === 0
+              ? <p className="chartempty">No sales yet today.</p>
+              : (
+                <div className="bars" role="img" aria-label="Bar chart of revenue per order">
+                  {revOrders.map((o, i) => (
+                    <div className="bar" key={o.id}>
+                      <span className="bval">{rs(o.total)}</span>
+                      <div className="btrack"><i style={{ height: (chartsOn ? Math.max(4, Math.round((Number(o.total) / maxRev) * 100)) : 0) + '%', transitionDelay: (i * 60) + 'ms' }}></i></div>
+                      <span className="blab">{String(o.id).replace('ORD-', '#')}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+          </div>
+          <div className="chartbox rv">
+            <h4>Orders by status</h4>
+            {statusTotal === 0
+              ? <p className="chartempty">No orders yet today.</p>
+              : (
+                <>
+                  <div className="stack" role="img" aria-label="Orders by status">
+                    {statusSegs.map((s, i) => (
+                      <i key={s.label} style={{ width: (chartsOn ? (s.count / statusTotal) * 100 : 0) + '%', background: s.color, transitionDelay: (i * 60) + 'ms' }}></i>
+                    ))}
+                  </div>
+                  <div className="slegend">
+                    {statusSegs.map((s) => (
+                      <span key={s.label}><i style={{ background: s.color }}></i>{s.label}<b>{s.count}</b></span>
+                    ))}
+                  </div>
+                </>
+              )}
+          </div>
+          <div className="chartbox rv">
+            <h4>Top items sold</h4>
+            {topItems.length === 0
+              ? <p className="chartempty">No items sold yet today.</p>
+              : topItems.map((it, i) => (
+                <div className="titem" key={it.name}>
+                  <div className="trow"><span className="tnm">{it.name}</span><span className="tqty">{it.qty} {it.unit}</span></div>
+                  <div className="tmeter"><i style={{ width: (chartsOn ? Math.round((it.qty / maxQty) * 100) : 0) + '%', transitionDelay: (i * 60) + 'ms' }}></i></div>
+                </div>
+              ))}
+          </div>
+        </div>
       </section>
 
       <section className="midgrid band">
