@@ -43,7 +43,10 @@ export default function Shell({ children }) {
 
   const hidden = HIDDEN.includes(pathname);
   const blocked = !hidden && role !== null && !canAccess(role, pathname);
-  const visibleLinks = role === null ? LINKS : LINKS.filter((l) => canAccess(role, l.href));
+  // Fail closed: until the session role is known, show only what a
+  // guest customer may see. A guest is never shown owner links.
+  const effectiveRole = role || 'customer';
+  const visibleLinks = LINKS.filter((l) => canAccess(effectiveRole, l.href));
   const areaFor = (p) => (p === '/admin' || p === '/trace' ? 'the shop owner' : 'the shop team (Owner or Staff)');
 
   return (
@@ -56,7 +59,7 @@ export default function Shell({ children }) {
           <div className="bg" aria-hidden="true"><img src="/market.jpg" alt="" /><div className="shade" /><div className="dots" /></div>
           <nav className="shellnav">
             <div className="nav-in">
-              <Link className="brand" href="/dashboard">
+              <Link className="brand" href="/">
                 <span className="logo"><LogoMark /></span>
                 <span><h1>Apna Kiryana</h1><p>Smart Order Desk</p></span>
               </Link>
@@ -73,7 +76,7 @@ export default function Shell({ children }) {
                     {roleLabel(role)}
                   </span>
                 )}
-                {(role === null || canAccess(role, '/profile')) && (
+                {canAccess(effectiveRole, '/profile') && (
                   <Link href="/profile" className="ownerlink" aria-label="Owner profile" style={{ background: 'var(--amber)' }}>AK</Link>
                 )}
               </div>
