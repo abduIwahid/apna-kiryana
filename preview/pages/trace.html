@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trace · Apna Kiryana</title>
+<style>
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:500;src:url('../pjs-500.woff2') format('woff2');}
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:600;src:url('../pjs-600.woff2') format('woff2');}
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:700;src:url('../pjs-700.woff2') format('woff2');}
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:800;src:url('../pjs-800.woff2') format('woff2');}
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --g900:#0A3320; --g800:#0E4527; --g700:#166534; --g600:#1E7A46;
+  --cream:#FAF5E9; --paper:#FFFDF6; --amber:#E8930C; --amber-deep:#B45309;
+  --amber-tint:#FCF0D8; --ink:#22301F; --muted:#7C7462; --line:#EAE1CB;
+  --red:#B3261E; --red-tint:#FBEAE8; --green-tint:#EAF4EC;
+}
+body{font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--cream);color:var(--ink);-webkit-font-smoothing:antialiased;min-height:100vh;overflow-x:hidden;}
+svg{display:block;}
+.bg{position:fixed;inset:0;z-index:-3;overflow:hidden;}
+.bg img{position:absolute;inset:-24px;width:calc(100% + 48px);height:calc(100% + 48px);object-fit:cover;filter:blur(14px) saturate(1.05);transform:scale(1.06);}
+.bg .shade{position:absolute;inset:0;background:linear-gradient(160deg,rgba(250,245,233,.93),rgba(250,245,233,.86) 55%,rgba(234,244,236,.9));}
+.bg .dots{position:absolute;inset:0;background-image:radial-gradient(rgba(22,101,52,.10) 1.2px,transparent 1.2px);background-size:22px 22px;}
+.stickers{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;}
+.sticker{position:absolute;opacity:.16;will-change:transform;}
+.sticker .bob{animation:bob 7s ease-in-out infinite;}
+.sticker.s2 .bob{animation-duration:9s;animation-delay:-3s;}
+.sticker.s3 .bob{animation-duration:8s;animation-delay:-5s;}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-3deg);}50%{transform:translateY(-14px) rotate(3deg);}}
+nav{position:sticky;top:0;z-index:50;background:linear-gradient(100deg,#07281A,#0E4527 60%,#14532D);box-shadow:0 4px 18px rgba(6,32,19,.25);}
+nav .bar{height:3px;background:linear-gradient(90deg,var(--amber),#F5B83D,var(--amber));}
+.nav-in{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:22px;padding:12px 22px;flex-wrap:wrap;}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;}
+.logo{width:46px;height:46px;border-radius:13px;background:linear-gradient(145deg,#F5B83D,var(--amber));display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(0,0,0,.3);transition:transform .35s cubic-bezier(.2,.9,.3,1.4);}
+.brand:hover .logo{transform:rotate(-6deg) scale(1.07);}
+.brand h1{font-size:21px;font-weight:800;color:#FFF9EA;line-height:1.05;}
+.brand p{font-size:10.5px;font-weight:600;color:#F5C86B;letter-spacing:2px;text-transform:uppercase;margin-top:2px;}
+.links{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto;}
+.links a{color:#EDE4C8;text-decoration:none;font-size:13.5px;font-weight:600;padding:8px 13px;border-radius:999px;transition:background .25s,color .25s,transform .25s;}
+.links a:hover{background:rgba(255,249,234,.14);color:#FFF9EA;transform:translateY(-1px);}
+.links a.active{background:#FFF9EA;color:var(--g800);font-weight:800;}
+.wrap{max-width:980px;margin:0 auto;padding:26px 22px 40px;}
+.pagehead{margin-bottom:18px;}
+.pagehead h2{font-size:clamp(24px,3.4vw,34px);font-weight:800;color:var(--g900);}
+.pagehead p{color:var(--muted);font-weight:600;font-size:14.5px;margin-top:4px;}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:18px;box-shadow:0 2px 10px rgba(34,48,31,.06);transition:transform .3s ease,box-shadow .3s ease;}
+.card:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(34,48,31,.12);}
+.rise{opacity:0;transform:translateY(22px);animation:rise .7s cubic-bezier(.2,.8,.3,1) forwards;}
+@keyframes rise{to{opacity:1;transform:translateY(0);}}
+/* summary strip */
+.sum{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:22px;}
+.sumcard{flex:1;min-width:150px;padding:15px 17px;display:flex;gap:12px;align-items:center;}
+.sumcard .ic{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:none;}
+.ic.g{background:var(--green-tint);color:var(--g700);}
+.ic.a{background:var(--amber-tint);color:var(--amber-deep);}
+.sumcard label{font-size:10.5px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);display:block;}
+.sumcard b{font-size:16.5px;font-weight:800;line-height:1.2;display:block;}
+.sumcard small{font-size:11.5px;color:var(--muted);font-weight:600;display:block;}
+/* timeline */
+.timeline{position:relative;padding:8px 0 4px;}
+.timeline:before{content:"";position:absolute;left:31px;top:18px;bottom:18px;width:3px;border-radius:3px;background:linear-gradient(var(--g600),var(--amber));transform-origin:top;animation:draw 1.6s cubic-bezier(.2,.8,.3,1) .3s both;}
+@keyframes draw{from{transform:scaleY(0);}to{transform:scaleY(1);}}
+.tstep{position:relative;display:flex;gap:18px;padding:13px 16px 13px 0;opacity:0;transform:translateX(26px);animation:slidein .6s cubic-bezier(.2,.8,.3,1) forwards;}
+@keyframes slidein{to{opacity:1;transform:translateX(0);}}
+.tdot{width:64px;flex:none;display:flex;justify-content:center;position:relative;z-index:1;}
+.tdot .ring{width:46px;height:46px;border-radius:50%;background:var(--paper);border:2.5px solid var(--g600);color:var(--g700);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(34,48,31,.12);transition:transform .3s,background .3s,color .3s;}
+.tstep:hover .tdot .ring{transform:scale(1.12) rotate(-5deg);background:var(--g700);color:#FFF9EA;}
+.tstep.amber .tdot .ring{border-color:var(--amber);color:var(--amber-deep);}
+.tstep.amber:hover .tdot .ring{background:var(--amber);color:#FFF9EA;}
+.tbody{flex:1;background:var(--paper);border:1px solid var(--line);border-radius:15px;padding:14px 16px;box-shadow:0 2px 8px rgba(34,48,31,.05);transition:transform .3s ease,box-shadow .3s ease;min-width:0;}
+.tbody:hover{transform:translateY(-2px);box-shadow:0 10px 22px rgba(34,48,31,.11);}
+.thead{display:flex;align-items:center;gap:9px;flex-wrap:wrap;cursor:pointer;}
+.thead b{font-size:15px;font-weight:800;}
+.thead .tm{font-size:11.5px;color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums;}
+.thead .model{font-size:11px;font-weight:800;background:#F4EDDA;color:var(--g800);padding:3px 9px;border-radius:999px;font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;}
+.thead .tok{font-size:11px;font-weight:700;color:var(--muted);}
+.chev{margin-left:auto;color:var(--muted);transition:transform .35s;flex:none;}
+.tstep.open .chev{transform:rotate(180deg);}
+.tdesc{font-size:13px;color:#4A463C;font-weight:600;line-height:1.5;margin-top:5px;}
+.flags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
+.flag{font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:var(--amber-tint);color:var(--amber-deep);font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;}
+.flag.ok{background:var(--green-tint);color:var(--g700);}
+.flag.info{background:#EFE9FB;color:#5B3FA8;}
+.jsonwrap{max-height:0;overflow:hidden;transition:max-height .5s cubic-bezier(.2,.8,.3,1);}
+.tstep.open .jsonwrap{max-height:460px;}
+.json{background:#0E2A1B;border-radius:11px;padding:13px 15px;margin-top:11px;overflow-x:auto;}
+.json pre{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-size:12px;line-height:1.65;color:#D9EBD9;white-space:pre;}
+.json .k{color:#F5C86B;}
+.json .s{color:#A7D7A0;}
+.json .n{color:#F0A35E;}
+footer{max-width:980px;margin:0 auto;padding:0 22px 30px;color:var(--muted);font-size:12.5px;font-weight:600;}
+@media (max-width:640px){.timeline:before{left:23px;}.tdot{width:48px;}.tdot .ring{width:38px;height:38px;}.tstep{gap:10px;}.nav-in{gap:12px;padding:10px 14px;}.links a{padding:7px 9px;font-size:12.5px;}.wrap{padding:18px 12px 30px;}}
+</style>
+</head>
+<body>
+<div class="bg"><img src="../market.jpg" alt=""><div class="shade"></div><div class="dots"></div></div>
+<div class="stickers" id="stickers">
+  <div class="sticker" data-depth="18" style="top:16%;left:2.5%;"><div class="bob"><svg width="58" height="58" viewBox="0 0 24 24" fill="none" stroke="#166534" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div></div>
+  <div class="sticker s2" data-depth="30" style="top:57%;left:1.5%;"><div class="bob"><svg width="50" height="50" viewBox="0 0 24 24" fill="none" stroke="#B45309" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></div></div>
+  <div class="sticker s3" data-depth="24" style="top:24%;right:2.5%;"><div class="bob"><svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#166534" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.4L12 15l-1.9-4.6L5.5 9l4.6-1.4L12 3Z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2Z"/></svg></div></div>
+</div>
+
+<nav>
+  <div class="nav-in">
+    <a class="brand" href="../shop3d-concept.html">
+      <span class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0A3320" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7 5.5 3h13L20 7"/><path d="M4 7h16v3a2.7 2.7 0 0 1-5.4 0A2.7 2.7 0 0 1 9.2 10 2.7 2.7 0 0 1 4 10V7Z"/><path d="M5.5 12.5V21h13v-8.5"/><path d="M9.5 21v-5h5v5"/></svg></span>
+      <span><h1>Apna Kiryana</h1><p>Smart Order Desk</p></span>
+    </a>
+    <div class="links">
+      <a href="../shop3d-concept.html">Home</a>
+      <a href="dashboard.html">Dashboard</a>
+      <a href="chat.html">Chat</a>
+      <a href="customers.html">Customers</a>
+      <a href="products.html">Products</a>
+      <a href="admin.html">Admin</a>
+      <a href="profile.html">Profile</a>
+      <a href="trace.html" class="active">Trace</a>
+    </div>
+  </div>
+  <div class="bar"></div>
+</nav>
+
+<div class="wrap">
+  <div class="pagehead rise">
+    <h2>How this message was handled</h2>
+    <p>Every step, the extracted order, the checks, and the flags, in order. Tap any step to see its data.</p>
+  </div>
+
+  <div class="sum rise" style="animation-delay:.1s">
+    <div class="sumcard card"><div class="ic g"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg></div><div><label>Customer</label><b>Tariq Mahmood</b><small>Order #1042 · voice note</small></div></div>
+    <div class="sumcard card"><div class="ic g"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.4L12 15l-1.9-4.6L5.5 9l4.6-1.4L12 3Z"/></svg></div><div><label>Extraction model</label><b>gpt-oss-20b</b><small>about 450 tokens</small></div></div>
+    <div class="sumcard card"><div class="ic a"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div><div><label>Handled in</label><b>2.3 seconds</b><small>8 pipeline steps</small></div></div>
+    <div class="sumcard card"><div class="ic g"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div><div><label>Outcome</label><b>Confirmed</b><small>Invoice v2 · Rs 1,870</small></div></div>
+  </div>
+
+  <div class="timeline" id="timeline">
+
+    <div class="tstep" style="animation-delay:.25s">
+      <div class="tdot"><span class="ring"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.9z"/></svg></span></div>
+      <div class="tbody">
+        <div class="thead"><b>1 · Received</b><span class="tm">11:21:04</span><span class="model">WhatsApp</span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></div>
+        <p class="tdesc">A 7 second voice note and a photo of a handwritten list arrived from +92 300 5550192, a known customer number.</p>
+        <div class="jsonwrap"><div class="json"><pre>{
+  <span class="k">"channel"</span>: <span class="s">"whatsapp"</span>,
+  <span class="k">"from"</span>: <span class="s">"+92-300-5550192"</span>,
+  <span class="k">"media"</span>: [<span class="s">"voice_note_7s"</span>, <span class="s">"photo_list"</span>],
+  <span class="k">"customer_known"</span>: <span class="n">true</span>
+}</pre></div></div>
+      </div>
+    </div>
+
+    <div class="tstep" style="animation-delay:.4s">
+      <div class="tdot"><span class="ring"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></span></div>
+      <div class="tbody">
+        <div class="thead"><b>2 · Transcribed</b><span class="tm">11:21:05</span><span class="model">whisper-large-v3</span><span class="tok">0.8 s</span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></div>
+        <p class="tdesc">The voice note was transcribed as Roman Urdu. Language was detected automatically, no setting needed.</p>
+        <div class="jsonwrap"><div class="json"><pre>{
+  <span class="k">"transcript"</span>: <span class="s">"2 kg chawal, dedh dozen anday, aur wohi doodh jo pichli baar liya tha"</span>,
+  <span class="k">"language"</span>: <span class="s">"roman_urdu"</span>
+}</pre></div></div>
+      </div>
+    </div>
+
+    <div class="tstep open" style="animation-delay:.55s">
+      <div class="tdot"><span class="ring"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.4L12 15l-1.9-4.6L5.5 9l4.6-1.4L12 3Z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2Z"/></svg></span></div>
+      <div class="tbody">
+        <div class="thead"><b>3 · Extracted</b><span class="tm">11:21:06</span><span class="model">gpt-oss-20b</span><span class="tok">about 450 tokens</span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></div>
+        <p class="tdesc">The model only reads. It returned structured facts; every number after this step is plain code, checked twice.</p>
+        <div class="jsonwrap"><div class="json"><pre>{
+  <span class="k">"items"</span>: [
+    { <span class="k">"item"</span>: <span class="s">"chawal"</span>, <span class="k">"quantity"</span>: <span class="n">2</span>, <span class="k">"unit"</span>: <span class="s">"kg"</span>, <span class="k">"confidence"</span>: <span class="n">0.98</span> },
+    { <span class="k">"item"</span>: <span class="s">"anday"</span>, <span class="k">"quantity"</span>: <span class="n">1.5</span>, <span class="k">"unit"</span>: <span class="s">"dozen"</span>, <span class="k">"confidence"</span>: <span class="n">0.97</span> },
+    { <span class="k">"item"</span>: <span class="s">"doodh"</span>, <span class="k">"quantity"</span>: <span class="n">1</span>, <span class="k">"unit"</span>: <span class="s">"pack"</span>, <span class="k">"confidence"</span>: <span class="n">0.95</span> }
+  ],
+  <span class="k">"references_last_order"</span>: [<span class="s">"doodh"</span>]
+}</pre></div></div>
+      </div>
+    </div>
+
+    <div class="tstep" style="animation-delay:.7s">
+      <div class="tdot"><span class="ring"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></span></div>
+      <div class="tbody">
+        <div class="thead"><b>4 · Matched</b><span class="tm">11:21:06</span><span class="model">code · fuzzy + history</span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></div>
+        <p class="tdesc">Local words were normalised in code: dedh became 1.5. The milk reference resolved to his usual brand from his last order.</p>
+        <div class="flags"><span class="flag info">dedh = 1.5</span><span class="flag info">usual_brand: MILK-01</span></div>
+        <div class="jsonwrap"><div class="json"><pre>{
+  <span class="k">"chawal"</span>: <span class="s">"RICE-01 Super Kernel Basmati"</span>,
+  <span class="k">"anday"</span>: <span class="s">"EGG-01 Farm Fresh Eggs"</span>,
+  <span class="k">"doodh"</span>: <span class="s">"MILK-01 Olper's (usual brand)"</span>
+}</pre></div></div>
+      </div>
+    </div>
+
+    <div class="tstep amber" style="animation-delay:.85s">
+      <div class="tdot"><span class="ring"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span></div>
+      <div class="tbody">
+        <div class="thead"><b>5 · Stock checked</b><span class="tm">11:21:06</span><span class="model">code · live shelf</span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></div>
+        <p class="tdesc">Rice and eggs were on the shelf. Olper's Milk had zero stock, so a substitute was offered with the exact price difference, and nothing was confirmed until Tariq accepted.</p>
+        <div class="flags"><span class="flag">substitute_offered</span><span class="flag">MILK-02 Rs 270 · Rs 20 cheaper</span></div>
+        <div class="jsonwrap"><div class="json"><pre>{
+  <span class="k">"RICE-01"</span>: { <span class="k">"stock"</span>: <span class="n">45</span>, <span class="k">"ok"</span>: <span class="n">true</span> },
+  <span class="k">"EGG-01"</span>: { <span class="k">"stock"</span>: <span class="n">15</span>, <span class="k">"ok"</span>: <span class="n">true</span> },
+  <span class="k">"MILK-01"</span>: { <span class="k">"stock"</span>: <span class="n">0</span>, <span class="k">"substitute"</span>: <span class="s">"MILK-02"</span>, <span class="k">"price_diff"</span>: <span class="n">-20</span> }
+}</pre></div></div>
+      </div>
+    </div>
+
+    <div class="tstep" style="animation-delay:1s">
+      <div class="tdot"><span class="ring"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10Z"/><path d="m9 11.5 2 2 4-4.5"/></svg></span></div>
+      <div class="tbody">
+        <div class="thead"><b>6 · Risk checks</b><span class="tm">11:21:06</span><span class="model">code · rules</span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></div>
+        <p class="tdesc">Quantities were sane for a household, no duplicate message was found, and the credit check passed: Rs 1,200 balance plus Rs 1,450 stays inside the Rs 5,000 limit.</p>
+        <div class="flags"><span class="flag ok">credit_checked</span><span class="flag ok">quantity_sane</span><span class="flag ok">not_a_duplicate</span></div>
+        <div class="jsonwrap"><div class="json"><pre>{
+  <span class="k">"credit"</span>: { <span class="k">"balance"</span>: <span class="n">1200</span>, <span class="k">"order"</span>: <span class="n">1450</span>, <span class="k">"after"</span>: <span class="n">2650</span>, <span class="k">"limit"</span>: <span class="n">5000</span>, <span class="k">"pass"</span>: <span class="n">true</span> },
+  <span class="k">"duplicate_within_2_min"</span>: <span class="n">false</span>
+}</pre></div></div>
+      </div>
+    </div>
+
+    <div class="tstep" style="animation-delay:1.15s">
+      <div class="tdot"><span class="ring"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 12h.01M18 12h.01"/></svg></span></div>
+      <div class="tbody">
+        <div class="thead"><b>7 · Priced</b><span class="tm">11:21:07</span><span class="model">code · daily prices</span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></div>
+        <p class="tdesc">Every line priced from today's rates in code. The model never touches money.</p>
+        <div class="jsonwrap"><div class="json"><pre>{
+  <span class="k">"lines"</span>: [
+    { <span class="k">"sku"</span>: <span class="s">"RICE-01"</span>, <span class="k">"qty"</span>: <span class="n">2</span>, <span class="k">"rate"</span>: <span class="n">320</span>, <span class="k">"amount"</span>: <span class="n">640</span> },
+    { <span class="k">"sku"</span>: <span class="s">"EGG-01"</span>, <span class="k">"qty"</span>: <span class="n">1.5</span>, <span class="k">"rate"</span>: <span class="n">360</span>, <span class="k">"amount"</span>: <span class="n">540</span> },
+    { <span class="k">"sku"</span>: <span class="s">"MILK-02"</span>, <span class="k">"qty"</span>: <span class="n">1</span>, <span class="k">"rate"</span>: <span class="n">270</span>, <span class="k">"amount"</span>: <span class="n">270</span> }
+  ],
+  <span class="k">"total"</span>: <span class="n">1450</span>
+}</pre></div></div>
+      </div>
+    </div>
+
+    <div class="tstep" style="animation-delay:1.3s">
+      <div class="tdot"><span class="ring"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span></div>
+      <div class="tbody">
+        <div class="thead"><b>8 · Confirmed, then edited</b><span class="tm">11:23 to 11:26</span><span class="model">invoice v1 then v2</span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></div>
+        <p class="tdesc">Tariq accepted Tarang, so the order confirmed at Rs 1,450 and stock was reserved. His later edit changed only two lines; invoice v2 totals Rs 1,870 with the changes highlighted.</p>
+        <div class="flags"><span class="flag ok">confirmed</span><span class="flag">edit_applied</span><span class="flag">invoice_v2</span></div>
+        <div class="jsonwrap"><div class="json"><pre>{
+  <span class="k">"order"</span>: <span class="s">"ORD-1042"</span>,
+  <span class="k">"v1_total"</span>: <span class="n">1450</span>,
+  <span class="k">"edit"</span>: { <span class="k">"RICE-01"</span>: <span class="s">"2 kg to 5 kg"</span>, <span class="k">"EGG-01"</span>: <span class="s">"removed"</span> },
+  <span class="k">"v2_total"</span>: <span class="n">1870</span>,
+  <span class="k">"credit_after"</span>: <span class="n">2650</span>
+}</pre></div></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<footer>Apna Kiryana. Kiryana and wholesale, run from one dashboard. · Built by Team AXIONS for HackSphere 2026, Round 2.</footer>
+
+<script>
+(function(){
+  var stickers=[].slice.call(document.querySelectorAll('.sticker'));
+  var tx=0,ty=0,cx=0,cy=0;
+  window.addEventListener('mousemove',function(e){ tx=(e.clientX/window.innerWidth-.5); ty=(e.clientY/window.innerHeight-.5); });
+  (function loop(){
+    cx+=(tx-cx)*0.06; cy+=(ty-cy)*0.06;
+    stickers.forEach(function(s){ var d=parseFloat(s.getAttribute('data-depth'))||16; s.style.transform='translate('+(cx*d)+'px,'+(cy*d)+'px)'; });
+    requestAnimationFrame(loop);
+  })();
+  /* expandable steps */
+  document.querySelectorAll('.tstep .thead').forEach(function(h){
+    h.addEventListener('click',function(){ h.closest('.tstep').classList.toggle('open'); });
+  });
+})();
+</script>
+</body>
+</html>

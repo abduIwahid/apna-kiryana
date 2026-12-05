@@ -63,4 +63,17 @@ _PHONE_RE = re.compile(r"\+?[\d\- ]{10,16}")
 
 
 def normalize_phone(p):
-    return re.sub(r"[\s\-]", "", str(p or ""))
+    """Canonicalise to the international form the customer records use
+    (+92...). Local formats a judge or WhatsApp may send — 0300-...,
+    0092..., bare 92... — must resolve to the SAME customer, or a known
+    customer is misread as a new number and loses his memory."""
+    s = re.sub(r"[\s\-]", "", str(p or ""))
+    if s.startswith("+"):
+        return s
+    if s.startswith("0092"):
+        return "+" + s[2:]
+    if s.startswith("0"):
+        return "+92" + s[1:]
+    if s.startswith("92"):
+        return "+" + s
+    return s

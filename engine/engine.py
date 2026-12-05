@@ -16,7 +16,7 @@ from . import orders as ord_mod
 from . import pricing
 from . import risk
 from .trace import Trace
-from .units import normalize_quantity, fmt_qty
+from .units import normalize_quantity, fmt_qty, parse_number, UNIT_MAP
 
 # public aliases for API/tests binding
 catalog = cat_mod
@@ -50,9 +50,9 @@ _TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
 def _yes_no(text):
     """Classify a reply as 'yes' / 'no' / None.
 
-    Priority: an explicit NO phrase beats everything, then a YES phrase,
-    then NO tokens, then YES tokens — an ambiguous reply is never read
-    as consent to a money-affecting change."""
+    Priority: ANY no signal (phrase or single token) vetoes every yes
+    signal — when a reply carries both, NO wins, because an ambiguous
+    reply is never read as consent to a money-affecting change."""
     tokens = _TOKEN_RE.findall((text or "").lower())
     if not tokens:
         return None
@@ -63,13 +63,57 @@ def _yes_no(text):
 
     if has(NO_PHRASES):
         return "no"
-    if has(YES_PHRASES):
-        return "yes"
     if any(t in NO_WORDS for t in tokens):
         return "no"
+    if has(YES_PHRASES):
+        return "yes"
     if any(t in YES_WORDS for t in tokens):
         return "yes"
     return None
+
+
+def _catalog_tokens(store):
+    toks = set()
+    for item in store["catalog"].values():
+        for name in [item["name"]] + list(item.get("aliases", [])):
+            toks.update(_TOKEN_RE.findall(str(name).lower()))
+    return toks
+
+
+def _is_plausible_answer(store, pending, text):
+    """A parked substitute offer may only claim a reply that is
+    plausibly JUST an answer to that offer:
+      - no complaint keywords (a complaint takes precedence and is
+        routed to the owner, never read as a verdict);
+      - no new-order content: no quantities, no unit words, and no
+        catalog item other than the two the offer itself names (the
+        out-of-stock item and the substitute — naming the substitute
+        back, 'Han, Tarang hi laga dein', is still just an answer);
+      - and the reply is short, or starts with a yes/no word.
+    Anything else falls through to the normal pipeline with the
+    offer still parked, so a fresh order or a complaint in the next
+    message is never swallowed by the resume branch."""
+    if risk.looks_like_complaint(text, {}, store["rules"]):
+        return False
+    tokens = _TOKEN_RE.findall((text or "").lower())
+    if not tokens:
+        return False
+    allowed = set()
+    for sku in (pending.get("from_sku"), pending.get("to_sku")):
+        item = store["catalog"].get(sku or "")
+        if item:
+            for name in [item["name"]] + list(item.get("aliases", [])):
+                allowed.update(_TOKEN_RE.findall(str(name).lower()))
+    catalog_tokens = _catalog_tokens(store)
+    for tok in tokens:
+        if tok in allowed:
+            continue
+        if parse_number(tok) is not None or tok in UNIT_MAP \
+                or tok in catalog_tokens:
+            return False
+    if len(tokens) <= 6:
+        return True
+    return tokens[0] in YES_WORDS or tokens[0] in NO_WORDS
 
 
 def new_store(catalog_data, customers_data, rules):
@@ -242,7 +286,9 @@ def _confirm_order(store, order, customer, trace):
                             "order_id": order["id"], "total": order["total"],
                             "payment": order.get("payment", "cash"),
                             "credit_added": credit_added})
-    if customer is not None:
+    if customer is not None and order["lines"]:
+        # Memory is only replaced by a real order with lines — an
+        # empty confirmation must never wipe 'same as last time'.
         customer["last_order"] = {"days_ago": 0, "lines": [
             {"sku": l["sku"], "qty": l["qty"], "unit": l["unit"]}
             for l in order["lines"]]}
@@ -312,7 +358,10 @@ def _resolve_lines(store, customer, ext_items, trace, defer_ambiguity=False):
             return None, ("question",
                           "Just to confirm: did you mean %s pieces of %s, or "
                           "%s dozen?" % (fmt_qty(qty), item["name"], fmt_qty(qty)))
-        if norm["qty"] is None:
+        if norm["qty"] is None or norm["qty"] <= 0:
+            # A missing, zero or negative quantity is never priced:
+            # -5 kg would confirm at a negative total and ADD stock.
+            # One clear question instead, exactly like a missing qty.
             return None, ("question", "How much %s would you like?" % item["name"])
         qty = norm["qty"]
         flagged, suggested = risk.quantity_sanity(
@@ -335,7 +384,8 @@ def _stock_check(store, priced, trace):
     for line in priced:
         item = store["catalog"][line["sku"]]
         if line["qty"] > item.get("stock", 0):
-            subs = cat_mod.find_substitutes(item, store["catalog"])
+            subs = cat_mod.find_substitutes(item, store["catalog"],
+                                             min_qty=line["qty"])
             trace.flag("out_of_stock", line["sku"])
             if subs:
                 sub = subs[0]
@@ -381,10 +431,26 @@ def _process_message(store, phone, text, now_ts=None, extractor=None, trace=None
     pending = store["pending"].get(phone_n)
     if pending and pending.get("type") == "substitute":
         order = ord_mod.find_order(store, pending["order_id"])
-        verdict = _yes_no(text) if order is not None else None
+        # The resume branch may only claim a message that is plausibly
+        # just an answer to the offer; a complaint or a fresh order in
+        # the next message falls through to the normal pipeline below
+        # (the offer stays parked) instead of being read as a verdict.
+        verdict = _yes_no(text) if order is not None and \
+            _is_plausible_answer(store, pending, text) else None
         if verdict == "yes":
             sub_item = store["catalog"][pending["to_sku"]]
-            order["lines"].append(pricing.price_line(sub_item, pending["qty"]))
+            existing = next((l for l in order["lines"]
+                             if l["sku"] == sub_item["sku"]), None)
+            if existing is not None:
+                # Merge into the line the order already has for this
+                # SKU — a duplicate line would corrupt later edits,
+                # which address lines by SKU.
+                merged = pricing.price_line(
+                    sub_item, round(existing["qty"] + pending["qty"], 3))
+                existing.update(merged)
+            else:
+                order["lines"].append(
+                    pricing.price_line(sub_item, pending["qty"]))
             order["total"] = pricing.order_total(order["lines"])
             store["pending"].pop(phone_n, None)
             order["pending"] = None
@@ -487,6 +553,17 @@ def _process_message(store, phone, text, now_ts=None, extractor=None, trace=None
             result["trace"] = trace.to_dict()
             return result
 
+    if not ext.get("items"):
+        # An order with no items is not an order: never confirm an
+        # empty Rs 0 order (which also used to wipe the customer's
+        # remembered last order). One clear question instead.
+        trace.flag("empty_extraction", intent)
+        result.update(kind="clarification", reply=(
+            "What would you like to order? Please tell me the items "
+            "and quantities."))
+        result["trace"] = trace.to_dict()
+        return result
+
     payment = ext.get("payment") or "cash"
     defer_ambiguity = (payment == "credit" and is_new_number)
     resolved, blocking = _resolve_lines(store, customer, ext.get("items", []),
@@ -580,6 +657,27 @@ def _handle_edit(store, phone_n, customer, ext, trace, result):
                              "will help you." % (order["id"], order["status"])))
         result["trace"] = trace.to_dict()
         return result
+    if order["status"] == "pending_owner":
+        # Parked for the owner's credit decision: the customer cannot
+        # edit it underneath the number the owner is about to approve.
+        item = _queue(store, "parked_edit_attempt", phone_n,
+                      "Customer tried to edit %s while it waits for the "
+                      "owner's credit decision: change NOT applied."
+                      % order["id"], order["id"])
+        trace.flag("parked_edit_blocked", order["id"])
+        result.update(kind="edit_blocked", order=order, owner_items=[item],
+                      reply=("Your order %s is waiting for the owner's "
+                             "approval, so it cannot be changed until the "
+                             "owner decides. I have informed the owner."
+                             % order["id"]))
+        result["trace"] = trace.to_dict()
+        return result
+    if order["status"] == "cancelled":
+        result.update(kind="clarification", order=order, reply=(
+            "That order was cancelled, so there is nothing to change. "
+            "You can place a new order whenever you like."))
+        result["trace"] = trace.to_dict()
+        return result
     resolved = []
     for e in ext.get("edits", []):
         if e.get("action") == "set_delivery":
@@ -621,6 +719,59 @@ def _handle_edit(store, phone_n, customer, ext, trace, result):
         trace.step("edit_item_folded", {"sku": item["sku"],
                                         "action": action,
                                         "qty": norm["qty"]})
+    # Gates (missing/non-positive qty, sanity, stock): the same
+    # discipline as the order path. A set_qty/add with no usable
+    # quantity is ONE question, never a crash and never a priced line;
+    # an implausible quantity gets the sanity question; and a change
+    # the stock on hand cannot cover is refused — an edit must never
+    # drive stock negative the way a new order never could.
+    by_sku_now = {l["sku"]: l for l in order["lines"]}
+    for entry in resolved:
+        if entry["action"] not in ("set_qty", "add"):
+            continue
+        item = store["catalog"][entry["sku"]]
+        qty = entry.get("qty")
+        if qty is None or qty <= 0:
+            trace.flag("edit_qty_unusable", entry["sku"])
+            result.update(kind="clarification", order=order, reply=(
+                "How much %s would you like? Your order is unchanged."
+                % item["name"]))
+            result["trace"] = trace.to_dict()
+            return result
+        flagged, suggested = risk.quantity_sanity(
+            (customer or {}).get("type", "unknown"), item["unit"], qty,
+            store["rules"])
+        if flagged:
+            trace.flag("quantity_sanity_edit",
+                       "%s %s" % (qty, item["unit"]))
+            sug = (" Did you mean %s %s?" % (fmt_qty(suggested),
+                                             item["unit"])
+                   if suggested is not None else " Please confirm.")
+            result.update(kind="clarification", order=order, reply=(
+                "That change would make it %s %s of %s, which is a lot "
+                "for a household order.%s Your order is unchanged." % (
+                    fmt_qty(qty), item["unit"], item["name"], sug)))
+            result["trace"] = trace.to_dict()
+            return result
+        if order["status"] == "confirmed":
+            # Stock was already deducted for this order: only the
+            # DELTA between the new and current quantity needs cover.
+            current = by_sku_now[entry["sku"]]["qty"] if (
+                entry["action"] == "set_qty"
+                and entry["sku"] in by_sku_now) else 0
+            needed = qty - current
+        else:
+            # Unconfirmed: the full quantity is deducted at confirm.
+            needed = qty
+        if needed > item.get("stock", 0):
+            trace.flag("edit_exceeds_stock", entry["sku"])
+            result.update(kind="clarification", order=order, reply=(
+                "We only have %s %s of %s in stock right now, so I "
+                "cannot change it to %s %s. Your order is unchanged." % (
+                    fmt_qty(item.get("stock", 0)), item["unit"],
+                    item["name"], fmt_qty(qty), item["unit"])))
+            result["trace"] = trace.to_dict()
+            return result
     diffs, blocked = ord_mod.apply_edits(store, order, resolved, store["catalog"])
     trace.step("edits_applied", diffs)
     result.update(kind="edit_applied", order=order,
@@ -676,7 +827,8 @@ def owner_resolve(store, queue_id, approve=True):
     for item in store["owner_queue"]:
         if item["id"] == queue_id and item["status"] == "open":
             item["status"] = "approved" if approve else "rejected"
-            if item["type"] == "credit_approval" and item.get("order_id"):
+            if item["type"] in ("credit_approval", "credit_over_limit") \
+                    and item.get("order_id"):
                 order = ord_mod.find_order(store, item["order_id"])
                 if order is not None and order["status"] == "pending_owner":
                     if approve:
@@ -713,9 +865,13 @@ def apply_correction(store, raw_term, sku):
 
 def daily_summary(store):
     sales = store["ledger"]
+    # Revenue sums every ledger row, including edit adjustments, so it
+    # always equals the sum of the orders' CURRENT totals. The order
+    # count counts sales only — an adjustment row is not a new order.
     revenue = sum(s["total"] for s in sales)
     credit_out = sum(c.get("credit_balance", 0) for c in store["customers"].values())
-    return {"orders": len(sales), "revenue": revenue,
+    return {"orders": len([s for s in sales if not s.get("adjustment")]),
+            "revenue": revenue,
             "credit_outstanding": credit_out,
             "open_owner_items": len([q for q in store["owner_queue"]
                                       if q["status"] == "open"])}

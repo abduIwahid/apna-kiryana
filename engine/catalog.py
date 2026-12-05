@@ -74,10 +74,13 @@ def ambiguous_price_conflict(candidates):
     return len(prices) > 1
 
 
-def find_substitutes(item, catalog, exclude_skus=()):
-    """Same-category items with stock, cheapest first."""
+def find_substitutes(item, catalog, exclude_skus=(), min_qty=None):
+    """Same-category items with stock, cheapest first. When min_qty is
+    given, only items that can actually fill that quantity qualify —
+    an offer must never promise more than the substitute's own stock."""
     subs = [c for c in catalog.values()
             if c["category"] == item["category"] and c["sku"] != item["sku"]
-            and c["sku"] not in exclude_skus and c.get("stock", 0) > 0]
+            and c["sku"] not in exclude_skus and c.get("stock", 0) > 0
+            and (min_qty is None or c.get("stock", 0) >= min_qty)]
     subs.sort(key=lambda c: c["price"])
     return subs

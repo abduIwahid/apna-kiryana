@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin · Apna Kiryana</title>
+<style>
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:500;src:url('../pjs-500.woff2') format('woff2');}
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:600;src:url('../pjs-600.woff2') format('woff2');}
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:700;src:url('../pjs-700.woff2') format('woff2');}
+@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:800;src:url('../pjs-800.woff2') format('woff2');}
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --g900:#0A3320; --g800:#0E4527; --g700:#166534; --g600:#1E7A46;
+  --cream:#FAF5E9; --paper:#FFFDF6; --amber:#E8930C; --amber-deep:#B45309;
+  --amber-tint:#FCF0D8; --ink:#22301F; --muted:#7C7462; --line:#EAE1CB;
+  --red:#B3261E; --red-tint:#FBEAE8; --green-tint:#EAF4EC;
+  --shadow:0 2px 10px rgba(34,48,31,.06);
+  --shadow-lift:0 14px 30px rgba(14,69,39,.16);
+}
+html{scroll-behavior:smooth;}
+body{font-family:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--cream);color:var(--ink);-webkit-font-smoothing:antialiased;min-height:100vh;overflow-x:hidden;}
+svg{display:block;}
+/* ---------- BACKGROUND ---------- */
+.bgphoto{position:fixed;inset:-24px;z-index:-3;background:url('../market.jpg') center/cover no-repeat;filter:blur(9px) saturate(1.05);opacity:.34;transform:scale(1.04);}
+.bgshade{position:fixed;inset:0;z-index:-2;background:linear-gradient(180deg,rgba(250,245,233,.72),rgba(250,245,233,.94) 340px,rgba(250,245,233,.97));}
+.bgpattern{position:fixed;inset:0;z-index:-1;opacity:.05;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cpath d='M28 6 50 28 28 50 6 28Z' fill='none' stroke='%230E4527' stroke-width='1.4'/%3E%3Ccircle cx='28' cy='28' r='3' fill='%23E8930C'/%3E%3C/svg%3E");}
+/* ---------- FLOATING STICKERS ---------- */
+.sticker{position:fixed;z-index:1;pointer-events:none;filter:drop-shadow(0 10px 16px rgba(14,69,39,.22));will-change:transform;}
+.sticker.jar{top:118px;right:26px;width:64px;}
+.sticker.sack{bottom:120px;left:14px;width:76px;}
+.sticker.crate{bottom:34px;right:44px;width:84px;}
+@media(max-width:900px){.sticker{display:none;}}
+/* ---------- NAV ---------- */
+nav{position:sticky;top:0;z-index:50;background:linear-gradient(100deg,#07281A,#0E4527 60%,#14532D);box-shadow:0 4px 18px rgba(6,32,19,.28);}
+nav .bar{height:3px;background:linear-gradient(90deg,var(--amber),#F5B83D,var(--amber));}
+.navinner{max-width:1320px;margin:0 auto;display:flex;align-items:center;gap:22px;padding:12px 24px;flex-wrap:wrap;}
+.brand{display:flex;align-items:center;gap:13px;text-decoration:none;}
+.logo{width:46px;height:46px;border-radius:13px;background:linear-gradient(145deg,#F5B83D,var(--amber));display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(0,0,0,.32);}
+.logo svg{animation:awning 3.2s ease-in-out infinite;transform-origin:50% 18%;}
+@keyframes awning{0%,100%{transform:rotate(0deg)}25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
+.brand h1{font-size:21px;font-weight:800;color:#FFF9EA;line-height:1.05;letter-spacing:.2px;}
+.brand p{font-size:10.5px;font-weight:700;color:#F5C86B;letter-spacing:2.2px;text-transform:uppercase;margin-top:3px;}
+.navlinks{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto;}
+.navlinks a{color:#EDE4C8;text-decoration:none;font-size:13.5px;font-weight:700;padding:8px 13px;border-radius:999px;transition:background .25s,color .25s,transform .25s;}
+.navlinks a:hover{background:rgba(255,249,234,.14);color:#FFF9EA;transform:translateY(-1px);}
+.navlinks a.active{background:#FFF9EA;color:var(--g800);}
+.livepill{display:flex;align-items:center;gap:8px;background:rgba(255,249,234,.12);border:1px solid rgba(255,249,234,.28);border-radius:999px;padding:7px 14px;color:#FFF9EA;font-size:12.5px;font-weight:700;}
+.livepill .dot{width:8px;height:8px;border-radius:50%;background:#4ADE80;box-shadow:0 0 0 4px rgba(74,222,128,.22);animation:pulse 1.8s ease-in-out infinite;}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 3px rgba(74,222,128,.25)}50%{box-shadow:0 0 0 6px rgba(74,222,128,.08)}}
+/* ---------- LAYOUT ---------- */
+main{max-width:1320px;margin:0 auto;padding:26px 24px 60px;position:relative;z-index:2;}
+.pagehead{margin-bottom:20px;}
+.pagehead h2{font-size:30px;font-weight:800;color:var(--g800);letter-spacing:.2px;}
+.pagehead p{font-size:14px;color:var(--muted);font-weight:600;margin-top:4px;}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);transition:transform .28s ease,box-shadow .28s ease;}
+.card:hover{transform:translateY(-3px);box-shadow:var(--shadow-lift);}
+.rise{opacity:0;animation:rise .65s cubic-bezier(.22,.8,.32,1) forwards;animation-delay:calc(var(--d,0)*90ms);}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+.cardhead{display:flex;align-items:center;gap:9px;margin-bottom:13px;}
+.cardhead h3{font-size:15.5px;font-weight:800;}
+.cardhead .sp{flex:1;}
+.btn{font-family:inherit;font-weight:700;border-radius:10px;cursor:pointer;border:none;transition:transform .2s,box-shadow .2s,background .2s;}
+.btn:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(14,69,39,.18);}
+.btn:active{transform:translateY(0);}
+.topgrid{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;margin-bottom:18px;}
+/* ---------- SHOP PROFILE ---------- */
+.shopcard{padding:20px;overflow:hidden;position:relative;}
+.shopbanner{height:86px;border-radius:13px;background:url('../market.jpg') center 62%/cover no-repeat;position:relative;overflow:hidden;margin-bottom:16px;}
+.shopbanner::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,32,19,.78),rgba(6,32,19,.30));}
+.shopbanner .open{position:absolute;z-index:1;left:14px;bottom:12px;display:inline-flex;align-items:center;gap:7px;background:rgba(255,249,234,.14);border:1px solid rgba(255,249,234,.35);color:#FFF9EA;font-size:11.5px;font-weight:800;padding:4px 11px;border-radius:999px;letter-spacing:.5px;text-transform:uppercase;}
+.shopbanner .open i{width:7px;height:7px;border-radius:50%;background:#4ADE80;animation:pulse 1.8s infinite;}
+.shoprow{display:flex;gap:15px;align-items:center;}
+.shopmark{width:58px;height:58px;border-radius:16px;background:linear-gradient(145deg,#F5B83D,var(--amber));display:flex;align-items:center;justify-content:center;flex:none;box-shadow:0 8px 18px rgba(180,83,9,.28);}
+.shoprow h3{font-size:20px;font-weight:800;color:var(--g800);}
+.shoprow p{font-size:13px;color:var(--muted);font-weight:600;margin-top:2px;}
+.kvgrid{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-top:17px;}
+.kv{background:#FBF7EA;border:1px solid var(--line);border-radius:12px;padding:11px 13px;transition:transform .25s,box-shadow .25s;}
+.kv:hover{transform:translateY(-2px);box-shadow:0 8px 16px rgba(14,69,39,.10);}
+.kv label{font-size:10.5px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px;}
+.kv b{font-size:13.5px;font-weight:800;display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+.kv small{font-size:12px;color:var(--muted);font-weight:600;display:block;margin-top:2px;}
+.conn{display:inline-flex;align-items:center;gap:5px;background:var(--green-tint);color:var(--g700);font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;text-transform:uppercase;letter-spacing:.4px;}
+.conn i{width:6px;height:6px;border-radius:50%;background:var(--g600);}
+/* ---------- RULES ---------- */
+.rules{padding:20px;}
+.rule{display:flex;gap:12px;padding:12px 0;border-bottom:1px dashed #F0E8D2;align-items:flex-start;}
+.rule:last-of-type{border-bottom:none;}
+.rule .ric{width:38px;height:38px;border-radius:11px;background:var(--green-tint);color:var(--g700);display:flex;align-items:center;justify-content:center;flex:none;}
+.rule .ric.a{background:var(--amber-tint);color:var(--amber-deep);}
+.rule b{font-size:13.5px;font-weight:800;display:block;}
+.rule p{font-size:12.5px;color:var(--muted);font-weight:600;line-height:1.5;margin-top:1px;}
+.rule .val{margin-left:auto;flex:none;text-align:right;}
+.rule .val b{font-size:15px;color:var(--g800);}
+.rule .val small{display:block;font-size:11px;color:var(--muted);font-weight:700;}
+.switch{width:46px;height:26px;border-radius:99px;background:var(--g700);position:relative;flex:none;cursor:pointer;transition:background .25s;margin-top:2px;}
+.switch::after{content:"";position:absolute;top:3px;left:23px;width:20px;height:20px;border-radius:50%;background:#FFF9EA;transition:left .25s;}
+.switch.off{background:#D8CFB4;}
+.switch.off::after{left:3px;}
+/* ---------- CATALOG TABLE ---------- */
+.catalog{padding:20px;margin-bottom:18px;}
+.tblwrap{overflow-x:auto;border:1px solid var(--line);border-radius:13px;}
+table{width:100%;border-collapse:collapse;min-width:760px;background:#fff;}
+th{font-size:11px;font-weight:800;letter-spacing:1.1px;text-transform:uppercase;color:var(--muted);text-align:left;padding:12px 14px;background:#FBF7EA;border-bottom:1px solid var(--line);}
+td{padding:11px 14px;border-bottom:1px solid #F3EDD9;font-size:13.5px;font-weight:600;vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+tbody tr{transition:background .2s;}
+tbody tr:hover{background:#FFFBEE;}
+.pname{font-weight:800;font-size:14px;}
+.psku{font-size:11.5px;color:var(--muted);font-weight:700;}
+.alias{font-size:12px;color:var(--muted);}
+.cellinput{font-family:inherit;font-size:13.5px;font-weight:800;color:var(--ink);background:#FBF7EA;border:1.5px solid var(--line);border-radius:9px;padding:7px 10px;width:92px;transition:border-color .2s,box-shadow .2s,background .2s;}
+.cellinput:focus{outline:none;border-color:var(--amber);background:#fff;box-shadow:0 0 0 4px rgba(232,147,12,.16);}
+.cellinput.stock{width:76px;}
+.badge{font-size:10.5px;font-weight:800;letter-spacing:.4px;padding:3px 9px;border-radius:999px;text-transform:uppercase;white-space:nowrap;}
+.badge.ok{background:var(--green-tint);color:var(--g700);}
+.badge.oos{background:var(--red-tint);color:var(--red);}
+.badge.low{background:var(--amber-tint);color:var(--amber-deep);}
+.bulk{font-size:12px;color:var(--amber-deep);font-weight:700;}
+.btn-add{background:var(--g700);color:#FFF9EA;font-size:13px;padding:9px 16px;display:inline-flex;align-items:center;gap:7px;}
+/* ---------- BOTTOM GRID ---------- */
+.botgrid{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;}
+.team{padding:20px;}
+.member{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px dashed #F0E8D2;}
+.member:last-of-type{border-bottom:none;}
+.avatar{width:44px;height:44px;border-radius:50%;background:var(--g700);color:#FFF9EA;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex:none;}
+.avatar.amber{background:var(--amber);color:#FFF9EA;}
+.avatar.slate{background:#7C7462;}
+.member h4{font-size:14px;font-weight:800;}
+.member p{font-size:12.5px;color:var(--muted);font-weight:600;margin-top:1px;}
+.role{margin-left:auto;font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;padding:4px 10px;border-radius:999px;background:var(--green-tint);color:var(--g700);white-space:nowrap;}
+.role.staff{background:#FBF7EA;color:var(--muted);border:1px solid var(--line);}
+.btn-invite{background:#fff;color:var(--g800);border:1.5px solid var(--g700);font-size:13px;padding:9px 16px;margin-top:12px;}
+/* ---------- DANGER ---------- */
+.danger{padding:20px;border:1.5px solid #EFC5C1;background:linear-gradient(180deg,#FFFDF6,#FDF3F1);}
+.danger:hover{box-shadow:0 14px 30px rgba(179,38,30,.14);}
+.danger .cardhead h3{color:var(--red);}
+.ditem{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px dashed #F0D9D5;}
+.ditem:last-of-type{border-bottom:none;}
+.ditem b{font-size:13.5px;font-weight:800;display:block;}
+.ditem p{font-size:12.5px;color:var(--muted);font-weight:600;line-height:1.5;margin-top:1px;}
+.btn-pause{margin-left:auto;flex:none;background:#fff;color:var(--red);border:1.5px solid var(--red);font-size:13px;padding:9px 16px;}
+.btn-pause:hover{box-shadow:0 8px 18px rgba(179,38,30,.18);}
+.btn-reset{margin-left:auto;flex:none;background:var(--red);color:#FFF9EA;font-size:13px;padding:9px 16px;}
+footer{max-width:1320px;margin:0 auto;padding:26px 24px 34px;position:relative;z-index:2;}
+footer p{font-size:12.5px;color:var(--muted);font-weight:600;text-align:center;}
+/* ---------- RESPONSIVE ---------- */
+@media(max-width:1080px){
+  .topgrid,.botgrid{grid-template-columns:1fr;}
+}
+@media(max-width:560px){
+  .pagehead h2{font-size:24px;}
+  main{padding:18px 14px 44px;}
+  .navinner{padding:10px 14px;gap:12px;}
+  .navlinks a{padding:7px 10px;font-size:12.5px;}
+  .kvgrid{grid-template-columns:1fr;}
+  .ditem{flex-wrap:wrap;}
+  .btn-pause,.btn-reset{margin-left:0;}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;}
+}
+</style>
+</head>
+<body>
+
+<div class="bgphoto"></div>
+<div class="bgshade"></div>
+<div class="bgpattern"></div>
+
+<!-- Floating stickers (mouse parallax, plain lerp) -->
+<div class="sticker jar" data-depth="26">
+  <svg viewBox="0 0 64 84" fill="none"><path d="M18 14h28l3 10v52a6 6 0 0 1-6 6H21a6 6 0 0 1-6-6V24l3-10Z" fill="#FFFDF6" stroke="#0E4527" stroke-width="3"/><rect x="14" y="4" width="36" height="10" rx="4" fill="#E8930C"/><path d="M19 40c6-5 12 5 18 0s8-4 8 2v30a4 4 0 0 1-4 4H23a4 4 0 0 1-4-4V40Z" fill="#F5B83D" opacity=".75"/><circle cx="27" cy="52" r="3" fill="#B45309"/><circle cx="37" cy="62" r="3" fill="#B45309"/><circle cx="30" cy="70" r="2.4" fill="#B45309"/></svg>
+</div>
+<div class="sticker sack" data-depth="16">
+  <svg viewBox="0 0 84 76" fill="none"><path d="M28 8h28l-4 10H32L28 8Z" fill="#B45309"/><path d="M32 18h20c8 12 12 24 10 38-1 8-6 12-14 12H36c-8 0-13-4-14-12-2-14 2-26 10-38Z" fill="#FFF3D6" stroke="#B45309" stroke-width="3"/><path d="M30 44c8-6 16 6 24 0" stroke="#E8930C" stroke-width="3" stroke-linecap="round"/><text x="42" y="38" text-anchor="middle" font-family="Plus Jakarta Sans,system-ui" font-size="11" font-weight="800" fill="#0E4527">RICE</text></svg>
+</div>
+<div class="sticker crate" data-depth="36">
+  <svg viewBox="0 0 96 64" fill="none"><rect x="4" y="26" width="88" height="32" rx="5" fill="#C97B2D"/><rect x="4" y="26" width="88" height="9" fill="#B45309"/><path d="M16 35v23M34 35v23M52 35v23M70 35v23M86 35v23" stroke="#8A4D0F" stroke-width="4"/><ellipse cx="26" cy="20" rx="11" ry="13" fill="#FFFDF6" stroke="#E3D9BE" stroke-width="2"/><ellipse cx="48" cy="15" rx="11" ry="13" fill="#FFF6DF" stroke="#E3D9BE" stroke-width="2"/><ellipse cx="70" cy="20" rx="11" ry="13" fill="#FFFDF6" stroke="#E3D9BE" stroke-width="2"/></svg>
+</div>
+
+<nav>
+  <div class="navinner">
+    <a class="brand" href="../shop3d-concept.html">
+      <span class="logo">
+        <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="#0A3320" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7 5.5 3h13L20 7"/><path d="M4 7h16v3a2.7 2.7 0 0 1-5.4 0A2.7 2.7 0 0 1 9.2 10 2.7 2.7 0 0 1 4 10V7Z"/><path d="M5.5 12.5V21h13v-8.5"/><path d="M9.5 21v-5h5v5"/></svg>
+      </span>
+      <span>
+        <h1>Apna Kiryana</h1>
+        <p>Smart Order Desk</p>
+      </span>
+    </a>
+    <div class="navlinks">
+      <a href="../shop3d-concept.html">Home</a>
+      <a href="dashboard.html">Dashboard</a>
+      <a href="chat.html">Chat</a>
+      <a href="customers.html">Customers</a>
+      <a href="products.html">Products</a>
+      <a href="admin.html" class="active">Admin</a>
+      <a href="profile.html">Profile</a>
+      <a href="trace.html">Trace</a>
+    </div>
+    <span class="livepill"><span class="dot"></span>Live · Fri 5 Dec</span>
+  </div>
+  <div class="bar"></div>
+</nav>
+
+<main>
+  <div class="pagehead rise" style="--d:0">
+    <h2>Admin</h2>
+    <p>Shop profile, catalog, safety rules, and team. Changes here apply to every new order.</p>
+  </div>
+
+  <section class="topgrid">
+    <!-- SHOP PROFILE -->
+    <div class="shopcard card rise" style="--d:1">
+      <div class="shopbanner"><span class="open"><i></i>Shop open</span></div>
+      <div class="shoprow">
+        <span class="shopmark">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#0A3320" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7 5.5 3h13L20 7"/><path d="M4 7h16v3a2.7 2.7 0 0 1-5.4 0A2.7 2.7 0 0 1 9.2 10 2.7 2.7 0 0 1 4 10V7Z"/><path d="M5.5 12.5V21h13v-8.5"/><path d="M9.5 21v-5h5v5"/></svg>
+        </span>
+        <div>
+          <h3>Apna Kiryana</h3>
+          <p>Kiryana and wholesale · Attock, Punjab</p>
+        </div>
+      </div>
+      <div class="kvgrid">
+        <div class="kv">
+          <label>WhatsApp number</label>
+          <b>+92 300 1234567 <span class="conn"><i></i>Connected</span></b>
+          <small>Orders arrive here and on the dashboard</small>
+        </div>
+        <div class="kv">
+          <label>City</label>
+          <b>Attock</b>
+          <small>Delivery inside the city only</small>
+        </div>
+        <div class="kv">
+          <label>Shop hours</label>
+          <b>8:00 AM to 10:00 PM</b>
+          <small>Open all seven days</small>
+        </div>
+        <div class="kv">
+          <label>Account plan</label>
+          <b>HackSphere demo shop</b>
+          <small>Catalog, customers, and credit in one place</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- RULES -->
+    <div class="rules card rise" style="--d:2">
+      <div class="cardhead">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#166534" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+        <h3>Safety rules</h3>
+      </div>
+      <div class="rule">
+        <span class="ric"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>
+        <div>
+          <b>Credit limits per customer</b>
+          <p>Household accounts stop at their own limit. Tariq Mahmood: Rs 5,000 limit, Rs 2,650 used.</p>
+        </div>
+        <div class="val"><b>On</b><small>always checked</small></div>
+        <span class="switch" role="presentation"></span>
+      </div>
+      <div class="rule">
+        <span class="ric a"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></span>
+        <div>
+          <b>Duplicate window</b>
+          <p>The same order from the same number inside this window is flagged, never entered twice.</p>
+        </div>
+        <div class="val"><b>2 min</b><small>120 seconds</small></div>
+      </div>
+      <div class="rule">
+        <span class="ric a"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
+        <div>
+          <b>Low-stock threshold</b>
+          <p>Any item at or below this level raises an alert on the dashboard.</p>
+        </div>
+        <div class="val"><b>5 units</b><small>per item</small></div>
+      </div>
+      <div class="rule">
+        <span class="ric"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></span>
+        <div>
+          <b>New number credit</b>
+          <p>A number with no record gets no automatic credit. Every such request waits in your decision queue.</p>
+        </div>
+        <div class="val"><b>Rs 0</b><small>auto credit</small></div>
+        <span class="switch" role="presentation"></span>
+      </div>
+      <div class="rule">
+        <span class="ric"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span>
+        <div>
+          <b>Quantity sanity check</b>
+          <p>Household orders above 50 kg, 30 dozen, or 60 packs trigger one clear question first.</p>
+        </div>
+        <div class="val"><b>50 kg</b><small>household cap</small></div>
+        <span class="switch" role="presentation"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- CATALOG -->
+  <section class="catalog card rise" style="--d:3">
+    <div class="cardhead">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#166534" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+      <h3>Catalog manager</h3>
+      <div class="sp"></div>
+      <button class="btn btn-add">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFF9EA" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        Add product
+      </button>
+    </div>
+    <div class="tblwrap">
+      <table>
+        <thead>
+          <tr><th>Product</th><th>Customers also say</th><th>Unit</th><th>Price (Rs)</th><th>Bulk price</th><th>Stock</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="pname">Super Kernel Basmati Rice</span><br><span class="psku">RICE-01 · rice</span></td>
+            <td class="alias">chawal, basmati, super kernel</td>
+            <td>kg</td>
+            <td><input class="cellinput" type="text" value="320" aria-label="Price for Super Kernel Basmati Rice"></td>
+            <td><span class="bulk">Rs 300 at 10+ kg</span></td>
+            <td><input class="cellinput stock" type="text" value="40" aria-label="Stock for Super Kernel Basmati Rice"></td>
+            <td><span class="badge ok">In stock</span></td>
+          </tr>
+          <tr>
+            <td><span class="pname">Sella Rice</span><br><span class="psku">RICE-02 · rice</span></td>
+            <td class="alias">chawal, sella</td>
+            <td>kg</td>
+            <td><input class="cellinput" type="text" value="270" aria-label="Price for Sella Rice"></td>
+            <td><span class="bulk">Rs 255 at 10+ kg</span></td>
+            <td><input class="cellinput stock" type="text" value="30" aria-label="Stock for Sella Rice"></td>
+            <td><span class="badge ok">In stock</span></td>
+          </tr>
+          <tr>
+            <td><span class="pname">Olper's Milk (1L Pack)</span><br><span class="psku">MILK-01 · milk</span></td>
+            <td class="alias">doodh, olpers, olper</td>
+            <td>pack</td>
+            <td><input class="cellinput" type="text" value="290" aria-label="Price for Olper's Milk"></td>
+            <td><span class="bulk">Rs 280 at 12+ packs</span></td>
+            <td><input class="cellinput stock" type="text" value="0" aria-label="Stock for Olper's Milk"></td>
+            <td><span class="badge oos">Out of stock</span></td>
+          </tr>
+          <tr>
+            <td><span class="pname">Tarang Tea Whitener (1L)</span><br><span class="psku">MILK-02 · milk</span></td>
+            <td class="alias">doodh, tarang</td>
+            <td>pack</td>
+            <td><input class="cellinput" type="text" value="270" aria-label="Price for Tarang Tea Whitener"></td>
+            <td><span class="bulk">Rs 260 at 12+ packs</span></td>
+            <td><input class="cellinput stock" type="text" value="23" aria-label="Stock for Tarang Tea Whitener"></td>
+            <td><span class="badge low">Running low soon</span></td>
+          </tr>
+          <tr>
+            <td><span class="pname">Farm Fresh Eggs</span><br><span class="psku">EGG-01 · eggs · Rs 30 per egg</span></td>
+            <td class="alias">anday, anda, eggs</td>
+            <td>dozen</td>
+            <td><input class="cellinput" type="text" value="360" aria-label="Price for Farm Fresh Eggs"></td>
+            <td><span class="bulk">No bulk price</span></td>
+            <td><input class="cellinput stock" type="text" value="13" aria-label="Stock for Farm Fresh Eggs"></td>
+            <td><span class="badge ok">In stock</span></td>
+          </tr>
+          <tr>
+            <td><span class="pname">White Refined Sugar</span><br><span class="psku">SUG-01 · sugar</span></td>
+            <td class="alias">cheeni, chini</td>
+            <td>kg</td>
+            <td><input class="cellinput" type="text" value="155" aria-label="Price for White Refined Sugar"></td>
+            <td><span class="bulk">Rs 148 at 25+ kg</span></td>
+            <td><input class="cellinput stock" type="text" value="120" aria-label="Stock for White Refined Sugar"></td>
+            <td><span class="badge ok">In stock</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="botgrid">
+    <!-- TEAM -->
+    <div class="team card rise" style="--d:4">
+      <div class="cardhead">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#166534" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <h3>Team</h3>
+        <div class="sp"></div>
+        <span style="font-size:12px;color:var(--muted);font-weight:700">3 people</span>
+      </div>
+      <div class="member">
+        <span class="avatar">AW</span>
+        <div>
+          <h4>Abdul Wahid</h4>
+          <p>Full access: orders, catalog, rules, and credit decisions.</p>
+        </div>
+        <span class="role">Owner</span>
+      </div>
+      <div class="member">
+        <span class="avatar amber">RK</span>
+        <div>
+          <h4>Rashid Khan</h4>
+          <p>Counter staff. Packs orders and updates stock.</p>
+        </div>
+        <span class="role staff">Staff</span>
+      </div>
+      <div class="member">
+        <span class="avatar slate">SM</span>
+        <div>
+          <h4>Sana Malik</h4>
+          <p>Delivery staff. Marks orders delivered and collects cash.</p>
+        </div>
+        <span class="role staff">Staff</span>
+      </div>
+      <button class="btn btn-invite">Invite a team member</button>
+    </div>
+
+    <!-- DANGER ZONE -->
+    <div class="danger card rise" style="--d:5">
+      <div class="cardhead">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B3261E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+        <h3>Danger zone</h3>
+      </div>
+      <div class="ditem">
+        <div>
+          <b>Pause the shop</b>
+          <p>Stops new orders on WhatsApp and the website. Customers get a polite closed message. Packed orders are not affected.</p>
+        </div>
+        <button class="btn btn-pause">Pause shop</button>
+      </div>
+      <div class="ditem">
+        <div>
+          <b>Reset demo data</b>
+          <p>Restores the original catalog, the 10 seed customers, and clears today's orders. This cannot be undone.</p>
+        </div>
+        <button class="btn btn-reset">Reset data</button>
+      </div>
+      <div class="ditem">
+        <div>
+          <b>Disconnect WhatsApp</b>
+          <p>Messages stop arriving until the number is connected again. The decision queue and past orders stay saved.</p>
+        </div>
+        <button class="btn btn-pause">Disconnect</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Apna Kiryana. Kiryana and wholesale, run from one dashboard. Built by Team AXIONS for HackSphere 2026, Round 2.</p>
+</footer>
+
+<script>
+/* Mouse parallax stickers: plain lerp, no spring overshoot */
+(function(){
+  var stickers = Array.prototype.map.call(document.querySelectorAll('.sticker'), function(s){
+    return { el: s, depth: parseFloat(s.dataset.depth || 20), x: 0, y: 0, r: 0 };
+  });
+  var tx = 0, ty = 0;
+  window.addEventListener('mousemove', function(e){
+    tx = (e.clientX / window.innerWidth - 0.5);
+    ty = (e.clientY / window.innerHeight - 0.5);
+  });
+  (function loop(){
+    stickers.forEach(function(s, i){
+      var gx = tx * s.depth, gy = ty * s.depth;
+      s.x += (gx - s.x) * 0.055;
+      s.y += (gy - s.y) * 0.055;
+      var gr = tx * (i % 2 ? -7 : 7);
+      s.r += (gr - s.r) * 0.05;
+      s.el.style.transform = 'translate(' + s.x.toFixed(1) + 'px,' + s.y.toFixed(1) + 'px) rotate(' + s.r.toFixed(2) + 'deg)';
+    });
+    requestAnimationFrame(loop);
+  })();
+})();
+/* Rule switches toggle in the preview */
+document.querySelectorAll('.switch').forEach(function(sw){
+  sw.addEventListener('click', function(){ sw.classList.toggle('off'); });
+});
+</script>
+</body>
+</html>

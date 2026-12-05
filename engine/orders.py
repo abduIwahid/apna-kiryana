@@ -50,6 +50,7 @@ def apply_edits(store, order, resolved_edits, catalog):
     if order["status"] in BLOCKED:
         return [], "order_%s" % order["status"]
     stock_deducted = order["status"] == "confirmed"
+    old_total = order["total"]
     diffs = []
     by_sku = {l["sku"]: l for l in order["lines"]}
     for e in resolved_edits:
@@ -73,8 +74,12 @@ def apply_edits(store, order, resolved_edits, catalog):
                           "old_qty": line["qty"], "old_total": line["line_total"]})
         elif action == "set_qty" and sku in by_sku:
             line = by_sku[sku]
-            new_qty = e["qty"]
+            new_qty = e.get("qty")
+            if new_qty is None or new_qty <= 0:
+                continue  # unusable quantity: never priced (engine asks)
             delta = new_qty - line["qty"]
+            if stock_deducted and item.get("stock", 0) - delta < 0:
+                continue  # an edit never drives stock negative
             if stock_deducted:
                 item["stock"] = round(item.get("stock", 0) - delta, 3)
             new_line = price_line(item, new_qty)
@@ -84,6 +89,10 @@ def apply_edits(store, order, resolved_edits, catalog):
                           "new_total": new_line["line_total"]})
             line.update(new_line)
         elif action == "add" and sku not in by_sku:
+            if e.get("qty") is None or e["qty"] <= 0:
+                continue  # unusable quantity: never priced (engine asks)
+            if stock_deducted and item.get("stock", 0) - e["qty"] < 0:
+                continue  # an edit never drives stock negative
             new_line = price_line(item, e["qty"])
             if stock_deducted:
                 item["stock"] = round(item.get("stock", 0) - e["qty"], 3)
@@ -95,7 +104,32 @@ def apply_edits(store, order, resolved_edits, catalog):
         order["version"] += 1
         order["total"] = order_total(order["lines"])
         order["diffs"] = diffs
+        if stock_deducted:
+            _sync_money(store, order, old_total)
     return diffs, None
+
+
+def _sync_money(store, order, old_total):
+    """Keep the ledger, the credit balance and the order total in
+    agreement after an edit to a CONFIRMED order: post the DELTA as an
+    adjustment row, never rewrite history. The daily summary sums the
+    ledger, so revenue tracks the orders' current totals, and a credit
+    order's balance moves by exactly what the bill moved."""
+    delta = order["total"] - old_total
+    if not delta:
+        return
+    credit_added = 0
+    if order.get("payment") == "credit":
+        customer = store["customers"].get(order["phone"])
+        if customer is not None:
+            customer["credit_balance"] = \
+                customer.get("credit_balance", 0) + delta
+            credit_added = delta
+    store["ledger"].append({"ts": time.time(), "phone": order["phone"],
+                            "order_id": order["id"], "total": delta,
+                            "payment": order.get("payment", "cash"),
+                            "credit_added": credit_added,
+                            "adjustment": True})
 
 
 def _line_text(line, changed_skus=()):

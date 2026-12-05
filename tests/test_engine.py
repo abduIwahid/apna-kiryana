@@ -22,6 +22,9 @@ PRACTICE_STEP7 = ("Bhai udhaar pe samaan chahiye: 40 kg chawal, 20 kg "
 
 ORDER_MAIN = "2 kg chawal, dedh dozen anday, aur wohi doodh jo pichli baar liya tha"
 FIXTURES = {
+    # DEMO_DATA Scenario 2 is the spec: the flagship order goes on
+    # Tariq's existing credit (balance 1,200 + 1,450 = Rs 2,650,
+    # within his Rs 5,000 limit), so the fixture's payment is credit.
     ORDER_MAIN: {"intent": "order", "language": "mixed", "items": [
         {"raw": "chawal", "quantity": 2, "unit": "kg", "brand": None,
          "confidence": 0.95, "ref_last": False},
@@ -29,7 +32,7 @@ FIXTURES = {
          "confidence": 0.95, "ref_last": False},
         {"raw": "doodh", "quantity": None, "unit": None, "brand": None,
          "confidence": 0.9, "ref_last": True}],
-        "edits": [], "payment": "cash", "note": None},
+        "edits": [], "payment": "credit", "note": None},
     "ok": {"intent": "other", "items": [], "edits": [], "payment": None},
     "Make the rice 5 kg and remove the eggs": {
         "intent": "edit", "items": [], "payment": None, "edits": [
@@ -84,6 +87,41 @@ FIXTURES = {
             {"raw": "چاول", "quantity": "۲", "unit": "کلو",
              "brand": None, "confidence": 0.93, "ref_last": False}],
         "edits": [], "payment": "cash", "note": None},
+    # Fix Round 2 fixtures (brain/REVIEW.md + brain/QA2.md case 3).
+    "-5 kg cheeni": {"intent": "order", "items": [
+        {"raw": "cheeni", "quantity": -5, "unit": "kg", "confidence": 0.9,
+         "ref_last": False}], "edits": [], "payment": "cash"},
+    "0 kg cheeni": {"intent": "order", "items": [
+        {"raw": "cheeni", "quantity": 0, "unit": "kg", "confidence": 0.9,
+         "ref_last": False}], "edits": [], "payment": "cash"},
+    "Make the rice 5000 kg": {
+        "intent": "edit", "items": [], "payment": None, "edits": [
+            {"action": "set_qty", "raw": "chawal", "quantity": 5000,
+             "unit": "kg"}]},
+    "Make the rice 50 kg": {
+        "intent": "edit", "items": [], "payment": None, "edits": [
+            {"action": "set_qty", "raw": "chawal", "quantity": 50,
+             "unit": "kg"}]},
+    "Make the rice more": {
+        "intent": "edit", "items": [], "payment": None, "edits": [
+            {"action": "set_qty", "raw": "chawal", "quantity": None,
+             "unit": None}]},
+    "30 kg cheeni udhaar par bhej dein": {"intent": "order", "items": [
+        {"raw": "cheeni", "quantity": 30, "unit": "kg", "confidence": 0.95,
+         "ref_last": False}], "edits": [], "payment": "credit"},
+    "acha, 2 kg cheeni bhi bhej dein": {"intent": "order", "items": [
+        {"raw": "cheeni", "quantity": 2, "unit": "kg", "confidence": 0.95,
+         "ref_last": False}], "edits": [], "payment": "cash"},
+    "order bhej dein": {"intent": "order", "items": [], "edits": [],
+                        "payment": "cash"},
+    "1 pack olpers aur 1 pack tarang": {"intent": "order", "items": [
+        {"raw": "olpers", "quantity": 1, "unit": "pack", "confidence": 0.95,
+         "ref_last": False},
+        {"raw": "tarang", "quantity": 1, "unit": "pack", "confidence": 0.95,
+         "ref_last": False}], "edits": [], "payment": "cash"},
+    "30 pack olpers": {"intent": "order", "items": [
+        {"raw": "olpers", "quantity": 30, "unit": "pack", "confidence": 0.9,
+         "ref_last": False}], "edits": [], "payment": "cash"},
     # Probe 4 live shape (brain/ML_PROBES.md): a Roman-Urdu edit the
     # model labelled intent "order", with the quantity change parked
     # in items and only the removal in edits.
@@ -439,6 +477,212 @@ class RegressionTest(unittest.TestCase):
         for o in self.store["orders"]:
             self.assertEqual(o["version"], 1)
             self.assertEqual(o["diffs"], [])
+
+
+class FixRound2Test(unittest.TestCase):
+    """Regression tests for Fix Round 2 (brain/REVIEW.md findings,
+    reproduced live by the Reviewer, + brain/QA2.md case 3)."""
+
+    def setUp(self):
+        self.store = fresh_store()
+
+    def send(self, phone, text, ts=1000.0, extractor=fixture_extractor):
+        return eng.process_message(self.store, phone, text, now_ts=ts,
+                                   extractor=extractor)
+
+    def tariq(self):
+        return self.store["customers"][eng.risk_module.normalize_phone(TARIQ)]
+
+    # C2: a negative quantity must never confirm (the probe confirmed
+    # -5 kg sugar at Rs -775 and stock ROSE 120 -> 125).
+    def test_negative_quantity_never_confirms(self):
+        r = self.send(TARIQ, "-5 kg cheeni")
+        self.assertEqual(r["kind"], "clarification")
+        self.assertEqual(len(self.store["orders"]), 0)
+        self.assertEqual(self.store["catalog"]["SUG-01"]["stock"], 120)
+
+    # C2: a zero-quantity line never confirms either.
+    def test_zero_quantity_never_confirms(self):
+        r = self.send(TARIQ, "0 kg cheeni")
+        self.assertEqual(r["kind"], "clarification")
+        self.assertEqual(len(self.store["orders"]), 0)
+        self.assertEqual(self.store["catalog"]["SUG-01"]["stock"], 120)
+
+    # C1: an edit gets the SAME sanity question as a new order — the
+    # probe drove a 2 kg rice order to 5000 kg / Rs 1,500,000.
+    def test_edit_sanity_gate(self):
+        self.send(TARIQ, "2 kg chawal")
+        r = self.send(TARIQ, "Make the rice 5000 kg", ts=1010.0)
+        self.assertEqual(r["kind"], "clarification")
+        self.assertIn("50 kg", r["reply"])
+        order = self.store["orders"][0]
+        self.assertEqual(order["total"], 640)
+        self.assertEqual(order["version"], 1)
+        self.assertEqual(self.store["catalog"]["RICE-01"]["stock"], 43)
+
+    # C1: an edit whose delta exceeds the stock on hand is refused —
+    # 50 kg passes sanity (household limit) but only 43 kg remain.
+    def test_edit_stock_gate(self):
+        self.send(TARIQ, "2 kg chawal")
+        r = self.send(TARIQ, "Make the rice 50 kg", ts=1010.0)
+        self.assertEqual(r["kind"], "clarification")
+        self.assertIn("43", r["reply"])
+        order = self.store["orders"][0]
+        self.assertEqual(order["total"], 640)
+        self.assertEqual(order["version"], 1)
+        self.assertEqual(self.store["catalog"]["RICE-01"]["stock"], 43)
+
+    # C3: a set_qty with no quantity is one question, not a TypeError.
+    def test_edit_missing_quantity_asks_not_crashes(self):
+        self.send(TARIQ, "2 kg chawal")
+        r = self.send(TARIQ, "Make the rice more", ts=1010.0)
+        self.assertEqual(r["kind"], "clarification")
+        self.assertIn("How much", r["reply"])
+        order = self.store["orders"][0]
+        self.assertEqual(order["total"], 640)
+        self.assertEqual(order["version"], 1)
+
+    # H1: owner approval of an over-limit credit order confirms it
+    # (before, the item showed approved and the order stayed parked).
+    def test_owner_resolve_over_limit_confirms(self):
+        r = self.send(TARIQ, "30 kg cheeni udhaar par bhej dein")
+        self.assertEqual(r["kind"], "over_limit")
+        order = r["order"]
+        self.assertEqual(order["status"], "pending_owner")
+        self.assertEqual(order["total"], 4440)  # 30 kg at bulk Rs 148
+        q = [q for q in self.store["owner_queue"]
+             if q["type"] == "credit_over_limit"]
+        self.assertEqual(len(q), 1)
+        eng.owner_resolve(self.store, q[0]["id"], approve=True)
+        self.assertEqual(order["status"], "confirmed")
+        self.assertEqual(self.store["catalog"]["SUG-01"]["stock"], 90)
+        self.assertEqual(self.tariq()["credit_balance"], 1200 + 4440)
+
+    # H2: a complaint sent while a substitute offer is parked reaches
+    # the owner — it is not read as a verdict on the offer.
+    def test_complaint_not_swallowed_by_parked_offer(self):
+        r = self.send(TARIQ, ORDER_MAIN)
+        self.assertEqual(r["kind"], "substitute_offer")
+        r2 = self.send(TARIQ, "Kal wale anday kharab niklay thay",
+                       ts=1010.0)
+        self.assertEqual(r2["kind"], "routed")
+        self.assertTrue(any(q["type"] == "complaint"
+                            for q in self.store["owner_queue"]))
+        order = self.store["orders"][0]
+        self.assertEqual(order["status"], "needs_clarification")
+        self.assertEqual(self.store["catalog"]["MILK-02"]["stock"], 24)
+        # The offer is still parked: a plain answer resumes it.
+        r3 = self.send(TARIQ, "ok", ts=1020.0)
+        self.assertEqual(r3["kind"], "confirmed")
+        self.assertEqual(r3["order"]["total"], 1450)
+
+    # H2: a fresh order starting with 'acha' is a new order, not a
+    # yes to the parked substitute (the probe force-confirmed the
+    # substitute and never ordered the sugar).
+    def test_new_order_not_swallowed_by_parked_offer(self):
+        self.send(TARIQ, ORDER_MAIN)
+        r = self.send(TARIQ, "acha, 2 kg cheeni bhi bhej dein", ts=1010.0)
+        self.assertEqual(r["kind"], "confirmed")
+        self.assertEqual(r["order"]["total"], 310)
+        self.assertEqual(self.store["catalog"]["SUG-01"]["stock"], 118)
+        parked = [o for o in self.store["orders"]
+                  if o["status"] == "needs_clarification"]
+        self.assertEqual(len(parked), 1)
+        self.assertNotIn("MILK-02",
+                         {l["sku"] for l in parked[0]["lines"]})
+
+    # H2: when a reply carries both a YES phrase and a NO token, NO
+    # wins — ambiguous is never consent.
+    def test_no_token_vetoes_yes_phrase(self):
+        self.send(TARIQ, ORDER_MAIN)
+        r = self.send(TARIQ, "laga dein nahi", ts=1010.0)
+        self.assertEqual(r["kind"], "confirmed")
+        self.assertEqual(r["order"]["total"], 1180)  # rice + eggs only
+        self.assertNotIn("MILK-02",
+                         {l["sku"] for l in r["order"]["lines"]})
+
+    # H3: an order parked for the owner's credit decision cannot be
+    # edited underneath the number the owner is about to approve.
+    def test_parked_order_not_editable(self):
+        r = self.send(NEW2, PRACTICE_STEP7)
+        self.assertEqual(r["kind"], "owner_approval_pending")
+        order = r["order"]
+        r2 = self.send(NEW2, "Make the rice 5 kg and remove the eggs",
+                       ts=1010.0)
+        self.assertEqual(r2["kind"], "edit_blocked")
+        self.assertEqual(order["total"], 15100)
+        self.assertEqual(order["version"], 1)
+        self.assertTrue(any(q["type"] == "parked_edit_attempt"
+                            for q in self.store["owner_queue"]))
+
+    # Fix 7 / QA2 case 3: edits post the money delta. Tariq's credit
+    # order: balance 1,200 + 1,450 = 2,650 at v1 (DEMO_DATA), then the
+    # +420 edit delta -> 3,070; the daily summary revenue is the sum
+    # of CURRENT totals: 1,870 + 875 = Rs 2,745 over 2 orders.
+    def test_money_sync_and_qa2_summary(self):
+        self.send(TARIQ, ORDER_MAIN)
+        r = self.send(TARIQ, "Han, Tarang hi laga dein", ts=1010.0)
+        self.assertEqual(r["kind"], "confirmed")
+        self.assertEqual(self.tariq()["credit_balance"], 2650)
+        r = self.send(TARIQ, "Make the rice 5 kg and remove the eggs",
+                      ts=1020.0)
+        self.assertEqual(r["kind"], "edit_applied")
+        self.assertEqual(r["order"]["total"], 1870)
+        self.assertEqual(self.tariq()["credit_balance"], 3070)
+        adj = [s for s in self.store["ledger"] if s.get("adjustment")]
+        self.assertEqual(len(adj), 1)
+        self.assertEqual(adj[0]["total"], 420)
+        r = self.send(BILAL, "2 dozen anday aur 1 kg cheeni", ts=1030.0)
+        self.assertEqual(r["order"]["total"], 875)
+        summary = eng.daily_summary(self.store)
+        self.assertEqual(summary["orders"], 2)
+        self.assertEqual(summary["revenue"], 2745)
+        self.assertEqual(summary["credit_outstanding"], 124900 + 1870)
+
+    # H5: an order intent with no items asks what they want — it
+    # never confirms an empty Rs 0 order or wipes last-order memory.
+    def test_empty_extraction_asks_and_keeps_memory(self):
+        r = self.send(TARIQ, "order bhej dein")
+        self.assertEqual(r["kind"], "clarification")
+        self.assertEqual(len(self.store["orders"]), 0)
+        lines = self.tariq()["last_order"]["lines"]
+        self.assertEqual({l["sku"] for l in lines},
+                         {"RICE-01", "MILK-01"})
+
+    # M1: accepting a substitute the order already contains merges
+    # into that line instead of appending a duplicate.
+    def test_substitute_accept_merges_existing_line(self):
+        r = self.send(TARIQ, "1 pack olpers aur 1 pack tarang")
+        self.assertEqual(r["kind"], "substitute_offer")
+        r2 = self.send(TARIQ, "ok", ts=1010.0)
+        self.assertEqual(r2["kind"], "confirmed")
+        milk = [l for l in r2["order"]["lines"] if l["sku"] == "MILK-02"]
+        self.assertEqual(len(milk), 1)
+        self.assertEqual(milk[0]["qty"], 2)
+        self.assertEqual(r2["order"]["total"], 540)
+        self.assertEqual(self.store["catalog"]["MILK-02"]["stock"], 22)
+
+    # M1: a substitute is never offered beyond its own stock — 30
+    # packs of Tarang cannot be promised from a stock of 24.
+    def test_substitute_offer_capped_by_stock(self):
+        r = self.send(TARIQ, "30 pack olpers")
+        self.assertEqual(r["kind"], "clarification")
+        self.assertIn("no substitute", r["reply"])
+        self.assertNotIn(eng.risk_module.normalize_phone(TARIQ),
+                         self.store["pending"])
+        self.assertEqual(self.store["catalog"]["MILK-02"]["stock"], 24)
+
+    # M4: the local phone format resolves to the known customer.
+    def test_local_phone_format_recognised(self):
+        norm = eng.risk_module.normalize_phone
+        self.assertEqual(norm("0300-5550192"), "+923005550192")
+        self.assertEqual(norm("0092-300-5550192"), "+923005550192")
+        self.assertEqual(norm("92-300-5550192"), "+923005550192")
+        self.assertEqual(norm("+92-300-5550192"), "+923005550192")
+        r = self.send("0300-5550192", "2 kg chawal")
+        self.assertEqual(r["kind"], "confirmed")
+        self.assertIn("Tariq Mahmood", r["reply"])
+        self.assertEqual(r["order"]["phone"], "+923005550192")
 
 
 class PracticeSequenceTest(unittest.TestCase):
