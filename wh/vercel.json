@@ -1,1 +1,1 @@
-{"functions":{"api/*.py":{"maxDuration":30}},"rewrites":[{"destination":"/api/health","source":"/"},{"destination":"/api/green_send","source":"/api/green/send"},{"destination":"/api/green_status","source":"/api/green/status"}]}
+{"functions":{"api/*.py":{"maxDuration":30},"api/green.py":{"maxDuration":60}},"rewrites":[{"destination":"/api/health","source":"/"},{"destination":"/api/green_send","source":"/api/green/send"},{"destination":"/api/green_status","source":"/api/green/status"}]}
