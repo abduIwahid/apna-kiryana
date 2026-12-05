@@ -42,6 +42,7 @@ const COLS = [
   { key: 'packed', label: 'Packed', color: '#7C5C10', match: (s) => s === 'packed' },
   { key: 'delivered', label: 'Delivered', color: '#4C6444', match: (s) => s === 'delivered' },
 ];
+const WA_CLS = { 'Accepted': 'acc', 'Rejected': 'rej', 'Needs reply': 'rep', 'Owner decision': 'own' };
 const WA_LEGEND = [
   ['acc', 'Accepted', 'The order passed every check and is confirmed.'],
   ['rej', 'Rejected', 'The message could not become an order, and the reason is recorded.'],
@@ -60,6 +61,7 @@ export default function DashboardPage() {
   const animRevenue = useCountUp(summary ? summary.revenue : null);
   const animOrders = useCountUp(summary ? summary.orders : null);
   const animCredit = useCountUp(summary ? summary.credit_outstanding : null);
+  const [waEvents, setWaEvents] = useState(null);
   const [chartsOn, setChartsOn] = useState(false);
   useEffect(() => { const r = requestAnimationFrame(() => setChartsOn(true)); return () => cancelAnimationFrame(r); }, []);
 
@@ -76,6 +78,28 @@ export default function DashboardPage() {
         else if (r && r.result) setSummary(r.result);
       } catch (e) { /* summary is best-effort */ }
     })();
+  }, []);
+
+  // WhatsApp live feed: real rows from Supabase whatsapp_events (written
+  // by the webhook project), newest first. Best-effort: any failure or a
+  // missing public env var leaves the honest empty state in place.
+  useEffect(() => {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!url || !key) { setWaEvents([]); return; }
+    let stop = false;
+    const load = async () => {
+      try {
+        const r = await fetch(url.replace(/\/$/, '') + '/rest/v1/whatsapp_events?select=*&order=created_at.desc&limit=10',
+          { headers: { apikey: key, Authorization: 'Bearer ' + key } });
+        if (!r.ok) return;
+        const rows = await r.json();
+        if (!stop && Array.isArray(rows)) setWaEvents(rows);
+      } catch (e) { /* feed is best-effort */ }
+    };
+    load();
+    const t = setInterval(load, 30000);
+    return () => { stop = true; clearInterval(t); };
   }, []);
 
   useEffect(() => { if (store) initReveals(); }, [store, summary]);
@@ -299,6 +323,20 @@ export default function DashboardPage() {
       <section className="botgrid band">
         <div className="feed rv">
           <div className="cardhead"><h3>WhatsApp live feed</h3><div className="sp"></div><span className="livechip"><i></i>Via webhook project</span></div>
+          {waEvents && waEvents.length > 0 && waEvents.map((ev) => {
+            const nm = (ev.flags || []).find((f) => f && f.flag === 'sender_name');
+            const when = ev.created_at ? new Date(ev.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
+            return (
+              <div className="feed-item" key={ev.id || ev.wa_message_id}>
+                <div>
+                  <h4>{(nm && nm.detail) || ev.phone || 'WhatsApp'}</h4>
+                  <p>{ev.body || ''}</p>
+                  <span className={'wchip ' + (WA_CLS[ev.display_status] || 'own')}>{ev.display_status || 'Owner decision'}</span>
+                </div>
+                <span className="tm">{when}</span>
+              </div>
+            );
+          })}
           {WA_LEGEND.map(([cls, label, text]) => (
             <div className="feed-item" key={cls}>
               <div>
@@ -308,7 +346,7 @@ export default function DashboardPage() {
               </div>
             </div>
           ))}
-          <p style={{ fontWeight: 700, marginTop: 14 }}>No WhatsApp messages yet today.</p>
+          {waEvents && waEvents.length === 0 && <p style={{ fontWeight: 700, marginTop: 14 }}>No WhatsApp messages yet today.</p>}
         </div>
         <div className="trace rv">
           <div className="cardhead"><h3>How this message was handled</h3></div>
