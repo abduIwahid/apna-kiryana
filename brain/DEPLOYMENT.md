@@ -1,15 +1,20 @@
 # Deployment & Mechanics
 
 ## GitHub
-- Round 2 repo: github.com/abduIwahid/hacksphere-r2 (public, MIT).
+- Round 2 repo: github.com/abduIwahid/apna-kiryana (public, MIT;
+  renamed from hacksphere-r2 on 5 Dec 2026 — same repo, old name
+  redirects).
 - Work lands on `main` only (Wadi's standing rule: no branches/PRs).
 - Pushes from the sandbox go through the Git Data API helper and are
   verified by blob SHA read-back; Wadi pulls on his laptop.
 - Round 1 repo stays untouched as the Round 1 record (tag round-01).
 
 ## Vercel (when the Round 2 site is built)
-- Create the project as `hacksphere-r2`, imported from the repo,
+- The Vercel project is named `apna-kiryana` (created as
+  `hacksphere-r2`, renamed 5 Dec 2026), imported from the repo,
   framework Next.js, root ./ — pushes to main auto-redeploy.
+  Production domain: apna-kiryana.vercel.app; the old
+  hacksphere-r2.vercel.app remains an alias on the same project.
 - Set GROQ_API_KEY (Production) at project creation if the site runs
   the engine live. The key value comes from Wadi's laptop .env; it is
   never in chat and never in the repo (only .env.example).

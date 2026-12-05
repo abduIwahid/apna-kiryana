@@ -11,8 +11,12 @@
   here assumes it.
 
 ## The repos
-- Round 02 (this one): github.com/abduIwahid/hacksphere-r2
-  Local working copy: ~/workspace/hacksphere-r2/
+- Round 02 (this one): github.com/abduIwahid/apna-kiryana
+  (renamed from hacksphere-r2 on 5 Dec 2026, Wadi's order; the old
+  GitHub name redirects, and hacksphere-r2.vercel.app still serves
+  as an alias domain on the same Vercel project).
+  Local working copy: ~/workspace/hacksphere-r2/ (folder not renamed)
+  Live Round 02 site: apna-kiryana.vercel.app
 - Round 01: github.com/abduIwahid/combits-hackathon-2026 — frozen at
   git tag `round-01` (GitHub Release published with the result).
   Live Round 01 site: combits-hackathon-2026.vercel.app

@@ -7,7 +7,8 @@ project, its own deploys, from the `wh/` folder of this repo.
 
 - Vercel project: **apna-kiryana-wa** (`prj_0PwbdKBeT1DadZNu3FM3aULFVZGY`),
   team `team_MMXLOo6ugZsrpD4JCZPDXN8U`, git-linked to
-  `abduIwahid/hacksphere-r2` with root directory `wh/`. Any push that
+  `abduIwahid/apna-kiryana` (renamed from hacksphere-r2 on
+  5 Dec 2026) with root directory `wh/`. Any push that
   touches `wh/` redeploys it.
 - First production deployment: `dpl_CTW5m4DYGEpBeq4KZNyEXZgZuB7Q`
   (commit `3246327822d1b6fe60f4ec125b9928e3ae022b6f`), state READY.
