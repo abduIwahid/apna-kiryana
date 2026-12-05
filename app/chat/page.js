@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { apiCall, ensureStore, loadLocalStore, recordTraceFromResult } from '../../lib/store';
 import { getSession } from '../../lib/roles';
 import './voice.css';
+import './receipt.css';
 
 const EXAMPLES = ['2 kg chawal, dedh dozen anday', 'The usual, please', 'One pack of milk and 1 kg sugar'];
 const DEFAULT_PHONE = '+92-300-5550192';
@@ -10,12 +11,82 @@ const rs = (n) => 'Rs ' + Number(n || 0).toLocaleString('en-US');
 const initials = (name) => (name || '?').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 const nowTime = () => new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
-function OrderCard({ order, customer }) {
+function Receipt({ order, customer, time, receiptId }) {
+  const lines = order.lines || [];
+  const removed = order.removed_lines || [];
+  const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  function downloadPdf() {
+    const node = document.getElementById(receiptId);
+    if (!node) { window.print(); return; }
+    const done = () => { node.classList.remove('print-target'); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    node.classList.add('print-target');
+    setTimeout(() => window.print(), 60);
+  }
+  return (
+    <div className="receipt" id={receiptId}>
+      <div className="rc-head">
+        <span className="rc-logo">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F5B83D" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16l-1.5 11a2 2 0 0 1-2 1.7h-9A2 2 0 0 1 5.5 18L4 7Z" /><path d="M8 10V6a4 4 0 0 1 8 0v4" /></svg>
+        </span>
+        <div className="rc-shop">APNA KIRYANA</div>
+        <div className="rc-tag">Smart Order Desk · WhatsApp Ordering</div>
+        <div className="rc-label">Official Receipt{order.version > 1 ? ' · Invoice Version ' + order.version : ''}</div>
+      </div>
+      <hr className="rc-rule" />
+      <div className="rc-meta">
+        <div className="row"><span className="k">Tracking ID</span><span className="v track">{order.id}</span></div>
+        <div className="row"><span className="k">Date</span><span className="v">{today}{time ? ' · ' + time : ''}</span></div>
+        {customer && <div className="row"><span className="k">Customer</span><span className="v">{customer.name} · {customer.phone}</span></div>}
+        <div className="row"><span className="k">Status</span><span className="v">{String(order.status || 'CONFIRMED').toUpperCase()}</span></div>
+      </div>
+      <hr className="rc-rule" />
+      <table className="rc-items">
+        <thead><tr><th>Item</th><th className="r">Qty × Rate</th><th className="r">Amount</th></tr></thead>
+        <tbody>
+          {lines.map((l, i) => (
+            <tr key={l.sku || i}>
+              <td><span className="rc-iname">{l.name || l.sku}</span>{l.bulk_applied && <span className="rc-bulk">(bulk price)</span>}</td>
+              <td className="r">{l.qty} {l.unit} × {rs(l.unit_price)}</td>
+              <td className="r">{rs(l.line_total)}</td>
+            </tr>
+          ))}
+          {removed.map((l, i) => (
+            <tr key={'rr' + i} className="rc-removed">
+              <td><span className="rc-iname">{l.name || l.sku}</span></td>
+              <td className="r">Removed</td>
+              <td className="r">Rs 0</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="rc-total"><span className="k">{order.version > 1 ? 'NEW TOTAL' : 'TOTAL'}</span><span className="v">{rs(order.total)}</span></div>
+      {customer && (
+        <p className="rc-credit">Credit balance after this order: {rs(customer.credit_balance)} of your {rs(customer.credit_limit)} limit.</p>
+      )}
+      <hr className="rc-rule" />
+      <div className="rc-foot">
+        <div className="rc-thanks">Thank you for shopping with Apna Kiryana.</div>
+        <p>Keep your Tracking ID ({order.id}) to follow this order at the shop desk.</p>
+      </div>
+      <div className="rc-actions">
+        <button type="button" className="rcbtn solid" onClick={downloadPdf}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12" /><path d="m7 11 5 5 5-5" /><path d="M4 21h16" /></svg>
+          Download PDF
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function OrderCard({ order, customer, time }) {
+  const [showReceipt, setShowReceipt] = useState(false);
   if (!order) return null;
   const lines = order.lines || [];
   const changedSks = order.changed_skus || order.changed || [];
   const isChanged = (l) => l.changed || l.updated || (Array.isArray(changedSks) && changedSks.includes(l.sku));
   const creditAfter = customer ? customer.credit_balance : null;
+  const receiptId = 'receipt-' + order.id + '-v' + (order.version || 1);
   return (
     <div className="ecard">
       <div className="eh">
@@ -41,6 +112,13 @@ function OrderCard({ order, customer }) {
         <p className="creditline">Credit after this order: {rs(creditAfter)} of your {rs(customer.credit_limit)} limit. Stock has been updated.</p>
       )}
       {lines.some(isChanged) && <p className="creditline">Lines marked * changed in this version. The old version stays saved with this order.</p>}
+      <div className="cardactions">
+        <button type="button" className="rcbtn" onClick={() => setShowReceipt((s) => !s)} aria-expanded={showReceipt}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2Z" /><path d="M9 7h6" /><path d="M9 11h6" /></svg>
+          {showReceipt ? 'Hide receipt' : 'View receipt'}
+        </button>
+      </div>
+      {showReceipt && <Receipt order={order} customer={customer} time={time} receiptId={receiptId} />}
     </div>
   );
 }
@@ -130,20 +208,33 @@ export default function ChatPage() {
     });
   }
 
+  function fileToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result));
+      r.onerror = reject;
+      r.readAsDataURL(file);
+    });
+  }
+
   async function sendFile(kind, e) {
     const file = e.target.files && e.target.files[0];
     e.target.value = '';
     if (!file || busy) return;
-    setMessages((m) => [...m, { who: 'customer', text: kind === 'audio' ? 'Voice note sent' : 'Photo of my list sent', time: nowTime() }]);
     setStage((s) => Math.max(s, 1));
     setBusy(true);
     try {
-      const b64 = await fileToBase64(file);
-      const payload = kind === 'audio'
-        ? { action: 'audio', store: loadLocalStore(), phone, audio: b64, filename: file.name }
-        : { action: 'image', store: loadLocalStore(), phone, image: b64, filename: file.name };
-      const data = await apiCall(payload);
-      await handleResult(data, kind);
+      if (kind === 'image') {
+        const dataUrl = await fileToDataUrl(file);
+        setMessages((m) => [...m, { who: 'customer', text: 'Photo of my list', image: dataUrl, time: nowTime() }]);
+        const data = await apiCall({ action: 'image', store: loadLocalStore(), phone, image: dataUrl.split(',')[1] || '', filename: file.name });
+        await handleResult(data, kind);
+      } else {
+        setMessages((m) => [...m, { who: 'customer', text: 'Voice note sent', time: nowTime() }]);
+        const b64 = await fileToBase64(file);
+        const data = await apiCall({ action: 'audio', store: loadLocalStore(), phone, audio: b64, filename: file.name });
+        await handleResult(data, kind);
+      }
     } catch {
       setMessages((m) => [...m, { who: 'shop', text: 'That file could not be read. Please try sending it again.', time: nowTime() }]);
     } finally { setBusy(false); }
@@ -205,7 +296,7 @@ export default function ChatPage() {
   }
 
   async function sendVoice(blob, mimeType) {
-    setMessages((m) => [...m, { who: 'customer', text: 'Voice note sent', time: nowTime() }]);
+    setMessages((m) => [...m, { who: 'customer', text: 'Voice note', audioUrl: URL.createObjectURL(blob), time: nowTime() }]);
     setStage((s) => Math.max(s, 1));
     setBusy(true);
     setListening(true);
@@ -260,8 +351,10 @@ export default function ChatPage() {
             {messages.map((m, i) => (
               <div className="msg" key={i}>
                 <div className={'bubble ' + (m.who === 'customer' ? 'in' : 'out')}>
+                  {m.image && <img className="bubbleimg" src={m.image} alt="Photo of your shopping list" />}
+                  {m.audioUrl && <audio className="bubbleaudio" controls src={m.audioUrl} />}
                   {m.text && <p className={m.who === 'customer' ? 'msgtext' : 'botlead'}>{m.text}</p>}
-                  {m.order && <OrderCard order={m.order} customer={customer} />}
+                  {m.order && <OrderCard order={m.order} customer={customer} time={m.time} />}
                   <div className="time">{m.time}</div>
                 </div>
               </div>

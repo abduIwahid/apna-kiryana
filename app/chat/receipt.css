@@ -1,0 +1,138 @@
+/* Receipt view + print stylesheet, and media bubbles in the chat thread.
+   Loaded only by the chat page. Print rule: when a receipt carries
+   .print-target, ONLY that receipt is visible on the printed page,
+   so "Download PDF" saves the clean receipt and nothing else. */
+
+.cardactions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.rcbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1.5px solid #166534;
+  background: #fffdf6;
+  color: #0e4527;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background .25s cubic-bezier(.22,1,.36,1), transform .25s cubic-bezier(.22,1,.36,1);
+}
+.rcbtn:hover { background: #eef7ee; }
+.rcbtn:active { transform: scale(.97); }
+.rcbtn.solid { background: #166534; color: #fff9ea; }
+.rcbtn.solid:hover { background: #0e4527; }
+
+/* ---------- Receipt (screen) ---------- */
+.receipt {
+  margin-top: 12px;
+  background: #fffef9;
+  border: 1px solid #e7dfc9;
+  border-radius: 14px;
+  padding: 20px 20px 16px;
+  color: #22301f;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.receipt .rc-head { text-align: center; }
+.receipt .rc-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px; height: 44px;
+  border-radius: 12px;
+  background: #0e4527;
+  margin-bottom: 8px;
+}
+.receipt .rc-shop {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: 2.5px;
+  color: #0e4527;
+  line-height: 1.15;
+}
+.receipt .rc-tag { font-size: 12px; color: #7c7462; margin-top: 2px; }
+.receipt .rc-label {
+  margin-top: 10px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: #b45309;
+  text-transform: uppercase;
+}
+.receipt .rc-rule { border: none; border-top: 1.5px dashed #d8cfb4; margin: 14px 0; }
+.receipt .rc-meta { display: grid; gap: 5px; font-size: 13px; }
+.receipt .rc-meta .row { display: flex; justify-content: space-between; gap: 12px; }
+.receipt .rc-meta .k { color: #7c7462; font-weight: 600; }
+.receipt .rc-meta .v { font-weight: 700; text-align: right; }
+.receipt .rc-meta .track { letter-spacing: 1px; color: #0e4527; }
+.receipt table.rc-items { width: 100%; border-collapse: collapse; font-size: 13px; }
+.receipt table.rc-items th {
+  text-align: left;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: #7c7462;
+  text-transform: uppercase;
+  padding: 0 0 6px;
+  border-bottom: 1.5px solid #e7dfc9;
+}
+.receipt table.rc-items th.r, .receipt table.rc-items td.r { text-align: right; }
+.receipt table.rc-items td { padding: 7px 0; border-bottom: 1px solid #f0ead6; vertical-align: top; }
+.receipt .rc-iname { font-weight: 700; }
+.receipt .rc-bulk { display: block; font-size: 11px; font-weight: 600; color: #b45309; }
+.receipt .rc-removed td { color: #a39a83; }
+.receipt .rc-removed .rc-iname { text-decoration: line-through; font-weight: 600; }
+.receipt .rc-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: #0e4527;
+  color: #fff9ea;
+  border-radius: 10px;
+}
+.receipt .rc-total .k { font-size: 12px; font-weight: 800; letter-spacing: 1.5px; }
+.receipt .rc-total .v { font-size: 19px; font-weight: 800; }
+.receipt .rc-credit { margin-top: 10px; font-size: 12.5px; color: #55604f; text-align: center; }
+.receipt .rc-foot { margin-top: 6px; text-align: center; }
+.receipt .rc-thanks { font-size: 13.5px; font-weight: 800; color: #0e4527; }
+.receipt .rc-foot p { font-size: 12px; color: #7c7462; margin-top: 3px; }
+.receipt .rc-actions { display: flex; gap: 8px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+
+/* ---------- Media inside chat bubbles ---------- */
+.bubbleimg {
+  display: block;
+  max-width: 230px;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  margin-bottom: 7px;
+  border: 1px solid rgba(14, 69, 39, .18);
+}
+.bubbleaudio { display: block; width: 230px; max-width: 100%; height: 38px; margin-bottom: 7px; }
+
+/* ---------- Print: only the receipt ---------- */
+@media print {
+  @page { margin: 12mm; }
+  body * { visibility: hidden !important; }
+  .print-target, .print-target * { visibility: visible !important; }
+  .print-target {
+    position: fixed !important;
+    top: 0; left: 0; right: 0;
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .print-target .rc-actions { display: none !important; }
+}
