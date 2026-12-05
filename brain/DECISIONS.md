@@ -99,3 +99,26 @@ words (ڈیڑھ 1.5, آدھا 0.5), Urdu-Indic digits (۲ = 2, ۲٫۵ = 2.5),
 Urdu unit words (درجن, پاؤ, کلو, عدد) and Urdu catalog aliases
 (چاول, چینی, انڈے, دودھ). Covered by tests, including a full
 Urdu-script order end to end.
+
+## ADR-R2-015 — Frontend: 3D landing, clean 2D app pages
+Approved in principle by Wadi (5 Dec, after the shop-entrance
+GIF previews): the site splits into two tiers in this repo.
+(1) A 3D landing: a Three.js scene of the Apna Kiryana shop
+whose camera flies through the door as the visitor scrolls,
+with Anime.js providing scroll sync, staggered shelf reveals
+and spring landings (including its Three.js adapter) — the
+showcase surface, built for first impression and UI marks.
+(2) Clean 2D app pages in Next.js: login/signup (Supabase
+Auth, ADR-R2-012), customer chat, owner dashboard and trace
+view. Python `api/` functions wrap the engine; Supabase holds
+web data; the app's engine calls follow the browser-held store
+pattern (ADR-R2-010), so web and CLI can never disagree on a
+number. Performance guardrails for the 3D tier: the scene
+lazy-loads (never blocks first paint or the app pages), quality
+scales down on mobile (fewer particles, lower pixel ratio), and
+a reduced-motion fallback serves a static storefront to anyone
+who prefers it. The app pages stay 2D because they are work
+surfaces: forms, chat and tables must stay fast, readable and
+usable at every width and zoom, and 3D there would tax the
+very flows the judges score for correctness. Immersion at the
+door; efficiency inside.

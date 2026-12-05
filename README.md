@@ -106,6 +106,10 @@ and calls the same engine.
   customers as the data files (re-running it refreshes items,
   never overwrites customers). The engine's data files remain the
   judged source of truth; Supabase serves the web app.
+- `preview/` — the approved design previews for the frontend
+  (shop concept, 3D concept, auth mock).
+- `.env.example` — the environment variable names the deployment
+  needs (values are never committed).
 - `data/` — seed catalog, customer records and rules (the brief's
   sample data; swapped for the judging pack on the day).
 - The web frontend (customer chat + owner dashboard) is added after

@@ -19,10 +19,10 @@ test in:
   5 kg, eggs removed) and show the highlighted v2 invoice; then send
   the 500 kg sugar message and show the one-question clarification.
 - 2:15–3:00 — owner dashboard: the orders board, the decision queue
-  (the new number's Rs 18,000 credit request waiting for one-tap
-  approval), low-stock alert, and the exports — PDF invoice, ledger,
-  updated stock sheet. Close on the trace view: every step and token
-  logged.
+  (the new number's large credit request waiting for one-tap
+  approval), low-stock alert, and the outputs the engine produces —
+  the bilingual invoice and the daily sales and credit summary.
+  Close on the trace view: every step and token logged.
 
 ## Core answers
 
@@ -42,11 +42,13 @@ trace shows both the word and the normalized value.
 
 **How does "same as last time" resolve?**
 From the customer's record: his last order and usual brands are
-data. The system resolves the reference, then confirms with him
-("Last time: 2 kg Super Kernel rice, 1 Olper's milk. Same?") before
-anything is ordered. It never silently re-orders.
+data. The system resolves the reference and names what it found in
+the reply ("From your last order: 2 kg Super Kernel Basmati Rice"),
+so the resolution is always visible, never silent. If the resolved
+item is out of stock, nothing is confirmed until he accepts the
+substitute — that is the confirmation step in the demo flow.
 
-**"Chawal" matches three rices. How do you pick?**
+**"Chawal" matches two rices. How do you pick?**
 Candidates are ranked by the customer's own purchase history first.
 If the top candidates cost the same, we proceed and log the pick. If
 the choice changes the price, we ask — one clear question. That rule

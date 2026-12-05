@@ -35,8 +35,10 @@ Hand-computed expectations:
 - "dedh dozen anday": dedh = 1.5, so 1.5 dozen EGG-01 x Rs 360 =
   Rs 540.
 - "wohi doodh jo pichli baar liya tha" resolves from history to
-  MILK-01 (Olper's, 1 pack, Rs 290) — and the system confirms the
-  last-time item with him ("Last time: 1 pack Olper's milk. Same?").
+  MILK-01 (Olper's, 1 pack, Rs 290) — the reply names what it
+  resolved ("From your last order: 1 pack Olper's milk"), and
+  because the item is out of stock, nothing is confirmed until he
+  accepts the substitute below.
 - Stock check: MILK-01 stock is 0 — out of stock. Substitute offered
   with the exact difference: MILK-02 Tarang at Rs 270, which is
   Rs 20 cheaper than Rs 290. The milk line is not confirmed until he
@@ -83,6 +85,9 @@ instead."
 - No customer record, high value, on credit: the request goes to the
   owner's approval queue ("needs your decision"). The bot does not
   confirm it and does not promise credit.
+- Practice-pack note: in data/practice_messages.txt the basket
+  totals Rs 15,100; the behaviour is identical — any large credit
+  request from a number with no record queues for the owner.
 
 (d) Complaint: "Kal wale anday kharab niklay thay." (Yesterday's eggs
 turned out spoiled.)
