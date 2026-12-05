@@ -45,6 +45,9 @@ def _post(path, body_bytes, content_type, key):
     req = urllib.request.Request(API + path, data=body_bytes, method="POST")
     req.add_header("Authorization", "Bearer " + key)
     req.add_header("Content-Type", content_type)
+    # Groq's edge rejects the default Python-urllib user agent from
+    # datacenter IPs with a bare 403; identify the client explicitly.
+    req.add_header("User-Agent", "ApnaKiryana/1.0 (+https://hacksphere-r2.vercel.app)")
     try:
         with urllib.request.urlopen(req, timeout=60) as resp:
             return json.loads(resp.read().decode("utf-8"))
