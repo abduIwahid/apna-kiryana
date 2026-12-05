@@ -99,7 +99,7 @@ and calls the same engine.
 - `engine/` — the engine package (extraction, matching, stock,
   pricing, credit, risk, edits, exports); `run.py` at the root is
   its CLI, and `tests/` holds the deterministic test suite
-  (19 tests, including full Urdu-script orders).
+  (30 tests, including full Urdu-script orders and the natural-sentence confirmation flows).
 - `supabase/` — the website's database and auth layer: Supabase
   (Postgres + Supabase Auth for owner login/signup). `schema.sql`
   creates the tables; `seed.sql` loads the same catalog and

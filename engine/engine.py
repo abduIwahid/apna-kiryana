@@ -6,6 +6,7 @@ Every price, stock, credit and risk decision below is plain code.
 Nothing about any specific catalog or customer is hardcoded: the store
 is built from data files the judges can swap.
 """
+import re
 import time
 
 from . import catalog as cat_mod
@@ -24,9 +25,51 @@ pricing_module = pricing
 memory = mem_mod
 risk_module = risk
 
-YES_WORDS = {"han", "haan", "yes", "ok", "okay", "theek", "theek hai", "ji",
-             "g", "acha", "achha", "bilkul", "sure", "confirm"}
-NO_WORDS = {"nahi", "nahin", "no", "cancel", "rehne do", "rehne dein", "nope"}
+# An extracted item below this confidence is never ordered on a guess:
+# the engine asks one clarifying question about that item instead.
+CONFIDENCE_THRESHOLD = 0.6
+
+# Yes/no intent for short replies to a pending question (e.g. a parked
+# substitute offer). Judges and customers answer in natural sentences
+# ("Han, Tarang hi laga dein"), so detection is token/phrase based over
+# the whole reply, never a whole-string comparison. Latin + Urdu script.
+YES_WORDS = {"han", "haan", "yes", "ok", "okay", "theek", "ji",
+             "g", "acha", "achha", "bilkul", "sure", "confirm",
+             "ہاں", "جی", "ٹھیک", "بالکل", "اچھا"}
+NO_WORDS = {"nahi", "nahin", "no", "cancel", "nope",
+            "نہیں", "نہ", "رہنے"}
+YES_PHRASES = {"theek hai", "theek hy", "laga dein", "laga do",
+               "bhej dein", "bhej do", "kar dein", "kar do",
+               "ٹھیک ہے"}
+NO_PHRASES = {"rehne dein", "rehne do", "nahi chahiye", "nahin chahiye",
+              "mat dein", "mat bhejo", "رہنے دو", "نہیں چاہیے"}
+
+_TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
+
+
+def _yes_no(text):
+    """Classify a reply as 'yes' / 'no' / None.
+
+    Priority: an explicit NO phrase beats everything, then a YES phrase,
+    then NO tokens, then YES tokens — an ambiguous reply is never read
+    as consent to a money-affecting change."""
+    tokens = _TOKEN_RE.findall((text or "").lower())
+    if not tokens:
+        return None
+    joined = " " + " ".join(tokens) + " "
+
+    def has(phrases):
+        return any((" " + p + " ") in joined for p in phrases)
+
+    if has(NO_PHRASES):
+        return "no"
+    if has(YES_PHRASES):
+        return "yes"
+    if any(t in NO_WORDS for t in tokens):
+        return "no"
+    if any(t in YES_WORDS for t in tokens):
+        return "yes"
+    return None
 
 
 def new_store(catalog_data, customers_data, rules):
@@ -39,6 +82,7 @@ def new_store(catalog_data, customers_data, rules):
         "corrections": {},
         "recent": [],
         "ledger": [],
+        "traces": [],
         "counters": {"order": 0, "queue": 0},
         "pending": {},
     }
@@ -59,6 +103,113 @@ def _queue(store, qtype, phone, detail, order_id=None):
             "status": "open", "ts": time.time()}
     store["owner_queue"].append(item)
     return item
+
+
+TRACE_CAP = 200
+
+
+def _persist_trace(store, result):
+    """Keep each message's trace in the store (capped) so it stays
+    inspectable after the call returns, not just in the reply."""
+    tr = result.get("trace") if result else None
+    if tr is None:
+        return
+    traces = store.setdefault("traces", [])
+    traces.append(tr)
+    del traces[:-TRACE_CAP]
+
+
+def _extraction_failed(store, phone_n, raw_label, trace, result, err):
+    """Model-failure safety: never crash, never invent an extraction.
+    The raw message is held for the owner; the customer gets a safe
+    reply that promises a human check."""
+    item = _queue(store, "extraction_failed", phone_n,
+                  "Message could not be read automatically; held for "
+                  "the owner: %s" % raw_label)
+    trace.flag("extraction_failed", "%s: %s" % (type(err).__name__, err))
+    trace.step("extraction_failed", str(err))
+    result.update(kind="extraction_failed", owner_items=[item], reply=(
+        "Sorry, I could not read that message clearly. I have passed "
+        "it to the shop owner, who will check it and reply to you."))
+    result["trace"] = trace.to_dict()
+    return result
+
+
+def _credit_gate(store, order, customer, is_new_number, trace):
+    """The credit decision for an order that is about to be confirmed.
+    EVERY confirmation path runs this gate (new order, substitute
+    resume, any future path) — no route to _confirm_order skips it.
+    Returns None when the order may confirm, else a result fragment
+    (kind/reply/owner_items) with the order parked for the owner."""
+    decision = risk.credit_decision(customer, is_new_number, order["total"],
+                                    order.get("payment", "cash"),
+                                    store["rules"])
+    if decision == "owner_approval":
+        order["status"] = "pending_owner"
+        item = _open_queue_item(store, "credit_approval", order["id"])
+        if item is None:
+            item = _queue(store, "credit_approval", order["phone"],
+                          "New number %s requested a Rs %s order on credit. "
+                          "Approve?" % (order["phone"], order["total"]),
+                          order["id"])
+        trace.flag("credit_owner_approval", order["id"])
+        return {"kind": "owner_approval_pending", "owner_items": [item],
+                "reply": ("Your order totals Rs %s. Because this is a new "
+                          "number asking for credit, I have sent it to the "
+                          "owner for approval. We will confirm shortly."
+                          % order["total"])}
+    if decision == "over_limit":
+        order["status"] = "pending_owner"
+        item = _open_queue_item(store, "credit_over_limit", order["id"])
+        if item is None:
+            item = _queue(store, "credit_over_limit", order["phone"],
+                          "Credit order Rs %s exceeds limit (balance Rs %s "
+                          "of Rs %s)" % (order["total"],
+                                         customer.get("credit_balance", 0),
+                                         customer.get("credit_limit", 0)),
+                          order["id"])
+        trace.flag("credit_over_limit", order["id"])
+        return {"kind": "over_limit", "owner_items": [item],
+                "reply": ("This order (Rs %s) would take your credit "
+                          "balance over your limit of Rs %s (current "
+                          "balance Rs %s). I have informed the owner, who "
+                          "can approve it." % (
+                              order["total"], customer.get("credit_limit", 0),
+                              customer.get("credit_balance", 0)))}
+    return None
+
+
+def _open_queue_item(store, qtype, order_id):
+    for q in store["owner_queue"]:
+        if q["type"] == qtype and q.get("order_id") == order_id \
+                and q["status"] == "open":
+            return q
+    return None
+
+
+def _finalize_order(store, order, customer, is_new_number, trace):
+    """Shared confirmation pipeline for paths that resume a parked
+    order (the substitute yes/no branch): credit gate first, then a
+    stock re-check (the parked lines were never reserved, so stock may
+    have moved), then _confirm_order. Returns None when confirmed,
+    else a result fragment with the order parked or held."""
+    gate = _credit_gate(store, order, customer, is_new_number, trace)
+    if gate is not None:
+        return gate
+    for line in order["lines"]:
+        item = store["catalog"][line["sku"]]
+        if line["qty"] > item.get("stock", 0):
+            order["status"] = "needs_clarification"
+            q = _queue(store, "out_of_stock", order["phone"],
+                       "%s went out of stock before the order could be "
+                       "confirmed." % item["name"], order["id"])
+            trace.flag("out_of_stock", line["sku"])
+            return {"kind": "clarification", "owner_items": [q],
+                    "reply": ("Sorry, %s just went out of stock. I have "
+                              "informed the owner, who will help you."
+                              % item["name"])}
+    _confirm_order(store, order, customer, trace)
+    return None
 
 
 def _context_hint(store, customer):
@@ -98,9 +249,15 @@ def _confirm_order(store, order, customer, trace):
     trace.step("order_confirmed", order["id"])
 
 
-def _resolve_lines(store, customer, ext_items, trace):
+def _resolve_lines(store, customer, ext_items, trace, defer_ambiguity=False):
     """Turn extracted items into priced lines, or the FIRST blocking
-    question (the brief's rule: one clear question at a time)."""
+    question (the brief's rule: one clear question at a time).
+
+    defer_ambiguity is set for a credit order from a brand-new number:
+    the risk gate outranks matching ambiguity there (brief tie-break:
+    Risk first) because the order will be parked UNCONFIRMED for the
+    owner, who sees and can correct the chosen item. Nothing is
+    confirmed or charged on a deferred tie."""
     catalog = store["catalog"]
     hist = mem_mod.history_skus(customer)
     lines, notes = [], []
@@ -136,8 +293,12 @@ def _resolve_lines(store, customer, ext_items, trace):
         if item is None:
             return None, ("question", "Sorry, I could not match '%s' to any "
                           "item in our catalog. Could you check the name?" % raw)
-        # ambiguity: ask only when history cannot break the tie AND price differs
-        if len(candidates) > 1 and how in ("alias", "fuzzy"):
+        # ambiguity: ask only when history cannot break the tie AND price
+        # differs. An EXACT alias shared by two SKUs ("chawal" is an
+        # exact alias of both rices) is a real tie too: without a
+        # history preference the choice changes money, so ask.
+        if len(candidates) > 1 and how in ("exact", "alias", "fuzzy") \
+                and not defer_ambiguity:
             top, second = candidates[0], candidates[1]
             if cat_mod.ambiguous_price_conflict(candidates) and not (
                     top["sku"] in hist and second["sku"] not in hist):
@@ -198,6 +359,15 @@ def _stock_check(store, priced, trace):
 
 
 def process_message(store, phone, text, now_ts=None, extractor=None, trace=None):
+    """Public entry: run one message, then persist its trace in the
+    store so the pipeline stays inspectable after the call."""
+    result = _process_message(store, phone, text, now_ts=now_ts,
+                              extractor=extractor, trace=trace)
+    _persist_trace(store, result)
+    return result
+
+
+def _process_message(store, phone, text, now_ts=None, extractor=None, trace=None):
     now_ts = now_ts if now_ts is not None else time.time()
     trace = trace or Trace()
     phone_n = risk.normalize_phone(phone)
@@ -209,31 +379,46 @@ def process_message(store, phone, text, now_ts=None, extractor=None, trace=None)
 
     # --- resume a pending substitute offer on a yes/no reply -------------
     pending = store["pending"].get(phone_n)
-    low = " ".join((text or "").lower().strip().split())
     if pending and pending.get("type") == "substitute":
         order = ord_mod.find_order(store, pending["order_id"])
-        if low in YES_WORDS:
+        verdict = _yes_no(text) if order is not None else None
+        if verdict == "yes":
             sub_item = store["catalog"][pending["to_sku"]]
-            line = pricing.price_line(sub_item, pending["qty"])
-            order["lines"].append(line)
+            order["lines"].append(pricing.price_line(sub_item, pending["qty"]))
             order["total"] = pricing.order_total(order["lines"])
             store["pending"].pop(phone_n, None)
-            _confirm_order(store, order, customer, trace)
-            result.update(kind="confirmed", order=order,
-                          reply="Done, I have added %s instead. %s" % (
-                              sub_item["name"],
-                              ord_mod.confirmation_text(order, customer)))
+            order["pending"] = None
+            # shared pipeline: credit gate + stock re-check, then confirm
+            frag = _finalize_order(store, order, customer, is_new_number, trace)
+            if frag is not None:
+                result.update(order=order, **frag)
+            else:
+                result.update(kind="confirmed", order=order,
+                              reply="Done, I have added %s instead. %s" % (
+                                  sub_item["name"],
+                                  ord_mod.confirmation_text(order, customer)))
             result["trace"] = trace.to_dict()
             return result
-        if low in NO_WORDS:
+        if verdict == "no":
             store["pending"].pop(phone_n, None)
+            order["pending"] = None
             order["lines"] = [l for l in order["lines"]
                               if l["sku"] != pending["from_sku"]]
             order["total"] = pricing.order_total(order["lines"])
-            _confirm_order(store, order, customer, trace)
-            result.update(kind="confirmed", order=order,
-                          reply="No problem, I removed that item. %s" % (
-                              ord_mod.confirmation_text(order, customer)))
+            if not order["lines"]:
+                order["status"] = "cancelled"
+                result.update(kind="clarification", order=order, reply=(
+                    "No problem, I have removed that item. Let me know "
+                    "what else you would like."))
+                result["trace"] = trace.to_dict()
+                return result
+            frag = _finalize_order(store, order, customer, is_new_number, trace)
+            if frag is not None:
+                result.update(order=order, **frag)
+            else:
+                result.update(kind="confirmed", order=order,
+                              reply="No problem, I removed that item. %s" % (
+                                  ord_mod.confirmation_text(order, customer)))
             result["trace"] = trace.to_dict()
             return result
 
@@ -241,12 +426,16 @@ def process_message(store, phone, text, now_ts=None, extractor=None, trace=None)
     extractor = extractor or extract_mod.extract_message
     try:
         ext, usage = extractor(text, _context_hint(store, customer))
-    except extract_mod.GroqUnavailable as e:
-        result.update(kind="error", reply="System note: %s" % e)
-        result["trace"] = trace.to_dict()
-        return result
+        if not isinstance(ext, dict):
+            raise extract_mod.GroqUnavailable(
+                "extractor returned an unreadable result")
+    except Exception as e:
+        # No key, network failure, timeout, unreadable model output:
+        # hold the message for the owner, never crash, never invent.
+        return _extraction_failed(store, phone_n, text, trace, result, e)
     trace.step("extracted", ext)
     trace.add_tokens(usage)
+    trace.set_model("extraction", extract_mod.EXTRACT_MODEL)
     intent = ext.get("intent", "order")
 
     # --- complaints and out-of-scope: route to the owner -----------------
@@ -271,7 +460,27 @@ def process_message(store, phone, text, now_ts=None, extractor=None, trace=None)
         return _handle_edit(store, phone_n, customer, ext, trace, result)
 
     # --- new order ----------------------------------------------------------
-    resolved, blocking = _resolve_lines(store, customer, ext.get("items", []), trace)
+    # Low-confidence extraction: ask ONE question about the unclear item
+    # instead of guessing (a money-affecting detail is never invented).
+    for raw_item in ext.get("items", []):
+        conf = raw_item.get("confidence")
+        try:
+            conf = float(conf) if conf is not None else None
+        except (TypeError, ValueError):
+            conf = None
+        if conf is not None and conf < CONFIDENCE_THRESHOLD:
+            trace.flag("low_confidence", raw_item.get("raw"))
+            result.update(kind="clarification", reply=(
+                "I want to be sure I read your list right: one item was "
+                "not clear ('%s'). Could you confirm what you meant by "
+                "it?" % raw_item.get("raw", "")))
+            result["trace"] = trace.to_dict()
+            return result
+
+    payment = ext.get("payment") or "cash"
+    defer_ambiguity = (payment == "credit" and is_new_number)
+    resolved, blocking = _resolve_lines(store, customer, ext.get("items", []),
+                                        trace, defer_ambiguity=defer_ambiguity)
     if blocking is not None:
         result.update(kind="clarification", reply=blocking[1])
         result["trace"] = trace.to_dict()
@@ -291,8 +500,17 @@ def process_message(store, phone, text, now_ts=None, extractor=None, trace=None)
     store["recent"].append({"phone": phone_n, "signature": sig, "ts": now_ts})
     store["recent"] = [r for r in store["recent"] if now_ts - r["ts"] <= window * 10]
 
-    payment = ext.get("payment") or "cash"
-    order = ord_mod.create_order(store, phone_n, [], payment=payment)
+    order = ord_mod.create_order(store, phone_n, priced, payment=payment)
+
+    # Credit gate BEFORE the stock gate (code, never the model): a
+    # credit order that must be parked for the owner never discusses
+    # substitutes and never confirms, whatever the stock picture is.
+    # The resume path re-runs this same gate via _finalize_order.
+    gate = _credit_gate(store, order, customer, is_new_number, trace)
+    if gate is not None:
+        result.update(order=order, **gate)
+        result["trace"] = trace.to_dict()
+        return result
 
     # stock / substitute gate
     offer = _stock_check(store, priced, trace)
@@ -311,41 +529,6 @@ def process_message(store, phone, text, now_ts=None, extractor=None, trace=None)
         else:
             _queue(store, "out_of_stock", phone_n, offer["message"], order["id"])
             result.update(kind="clarification", order=order, reply=offer["message"])
-        result["trace"] = trace.to_dict()
-        return result
-    order["lines"] = priced
-    order["total"] = pricing.order_total(priced)
-
-    # credit gate (code, never the model)
-    decision = risk.credit_decision(customer, is_new_number, order["total"],
-                                    payment, store["rules"])
-    if decision == "owner_approval":
-        order["status"] = "pending_owner"
-        item = _queue(store, "credit_approval", phone_n,
-                      "New number %s requested a Rs %s order on credit. "
-                      "Approve?" % (phone_n, order["total"]), order["id"])
-        trace.flag("credit_owner_approval", order["id"])
-        result.update(kind="owner_approval_pending", order=order,
-                      owner_items=[item], reply=(
-                          "Your order totals Rs %s. Because this is a new "
-                          "number asking for credit, I have sent it to the "
-                          "owner for approval. We will confirm shortly."
-                          % order["total"]))
-        result["trace"] = trace.to_dict()
-        return result
-    if decision == "over_limit":
-        item = _queue(store, "credit_over_limit", phone_n,
-                      "Credit order Rs %s exceeds limit (balance Rs %s of "
-                      "Rs %s)" % (order["total"], customer.get("credit_balance", 0),
-                                  customer.get("credit_limit", 0)), order["id"])
-        order["status"] = "pending_owner"
-        trace.flag("credit_over_limit", order["id"])
-        result.update(kind="over_limit", order=order, owner_items=[item], reply=(
-            "This order (Rs %s) would take your credit balance over your "
-            "limit of Rs %s (current balance Rs %s). I have informed the "
-            "owner, who can approve it." % (
-                order["total"], customer.get("credit_limit", 0),
-                customer.get("credit_balance", 0))))
         result["trace"] = trace.to_dict()
         return result
 
@@ -401,19 +584,42 @@ def _handle_edit(store, phone_n, customer, ext, trace, result):
     return result
 
 
+def _blank_result():
+    return {"kind": None, "reply": "", "order": None, "flags": [],
+            "owner_items": [], "trace": None}
+
+
 def process_audio(store, phone, audio_bytes, filename="note.ogg",
                   transcriber=None, **kw):
     transcriber = transcriber or extract_mod.transcribe_audio
-    text, _usage = transcriber(audio_bytes, filename)
     trace = Trace()
+    trace.set_model("stt", extract_mod.STT_MODEL)
+    try:
+        text, usage = transcriber(audio_bytes, filename)
+    except Exception as e:
+        result = _extraction_failed(store, risk.normalize_phone(phone),
+                                    "<voice note: %s>" % filename, trace,
+                                    _blank_result(), e)
+        _persist_trace(store, result)
+        return result
+    trace.add_tokens(usage)
     trace.step("transcribed", text)
     return process_message(store, phone, text, trace=trace, **kw)
 
 
 def process_image(store, phone, image_bytes, reader=None, **kw):
     reader = reader or extract_mod.read_handwritten_list
-    text, _usage = reader(image_bytes)
     trace = Trace()
+    trace.set_model("vision", extract_mod.VISION_MODEL)
+    try:
+        text, usage = reader(image_bytes)
+    except Exception as e:
+        result = _extraction_failed(store, risk.normalize_phone(phone),
+                                    "<photo of a handwritten list>", trace,
+                                    _blank_result(), e)
+        _persist_trace(store, result)
+        return result
+    trace.add_tokens(usage)
     trace.step("ocr_text", text)
     return process_message(store, phone, text, trace=trace, **kw)
 
@@ -430,7 +636,21 @@ def owner_resolve(store, queue_id, approve=True):
                     if approve:
                         cust = mem_mod.get_customer(store["customers"],
                                                     order["phone"])
-                        _confirm_order(store, order, cust, Trace())
+                        # Approval is not a stock guarantee: re-check
+                        # before confirming so approval can never drive
+                        # stock negative; a short order is held for the
+                        # owner instead of being confirmed blindly.
+                        short = [l for l in order["lines"]
+                                 if l["qty"] > store["catalog"][l["sku"]].get(
+                                     "stock", 0)]
+                        if short:
+                            _queue(store, "out_of_stock", order["phone"],
+                                   "Credit approved but %s is out of stock; "
+                                   "order held for the owner." % short[0]["name"],
+                                   order["id"])
+                            order["status"] = "needs_clarification"
+                        else:
+                            _confirm_order(store, order, cust, Trace())
                     else:
                         order["status"] = "cancelled"
             return item

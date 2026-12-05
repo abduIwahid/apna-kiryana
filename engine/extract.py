@@ -8,13 +8,18 @@ the engine itself never invents extraction results.
 import base64
 import json
 import os
+import urllib.error
 import urllib.request
 import uuid
 
 API = "https://api.groq.com/openai/v1"
 EXTRACT_MODEL = "openai/gpt-oss-20b"
-STT_MODEL = "whisper-large-v3"
-VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct"
+# STT / vision models can be swapped via env for a live A/B test
+# without touching code. Default vision = qwen/qwen3.8-27b: verified
+# live on Groq (the previous default, llama-4-scout, returns
+# 404 model_not_found).
+STT_MODEL = os.environ.get("GROQ_STT_MODEL", "whisper-large-v3")
+VISION_MODEL = os.environ.get("GROQ_VISION_MODEL", "qwen/qwen3.8-27b")
 
 
 class GroqUnavailable(Exception):
@@ -40,8 +45,14 @@ def _post(path, body_bytes, content_type, key):
     req = urllib.request.Request(API + path, data=body_bytes, method="POST")
     req.add_header("Authorization", "Bearer " + key)
     req.add_header("Content-Type", content_type)
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        # Network error, timeout, HTTP error or an unreadable response:
+        # surface ONE failure type so callers can hold the message for
+        # the owner instead of crashing.
+        raise GroqUnavailable("model service call failed: %s" % e)
 
 
 def _chat(messages, key, model=EXTRACT_MODEL, json_mode=False):
@@ -50,7 +61,10 @@ def _chat(messages, key, model=EXTRACT_MODEL, json_mode=False):
         payload["response_format"] = {"type": "json_object"}
     out = _post("/chat/completions", json.dumps(payload).encode(),
                 "application/json", key)
-    text = out["choices"][0]["message"]["content"]
+    try:
+        text = out["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError):
+        raise GroqUnavailable("model returned an unexpected response shape")
     return text, out.get("usage", {})
 
 
@@ -88,7 +102,11 @@ def extract_message(text, context_hint="", key=None):
         raw2, usage2 = _chat([{"role": "user",
                                "content": "Re-emit ONLY the JSON object for: " + raw}],
                              key, json_mode=True)
-        data = json.loads(raw2)
+        try:
+            data = json.loads(raw2)
+        except json.JSONDecodeError:
+            raise GroqUnavailable(
+                "model returned unreadable output twice; no result invented.")
         for k in usage:
             usage[k] = (usage.get(k) or 0) + (usage2.get(k) or 0)
         return data, usage

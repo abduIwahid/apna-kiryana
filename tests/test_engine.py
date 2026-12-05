@@ -13,6 +13,12 @@ from engine.units import normalize_quantity, parse_number
 
 TARIQ = "+92-300-5550192"
 NEWNUM = "+92-300-9999999"
+IMRAN = "+92-321-4567823"
+BILAL = "+92-312-6677889"
+NEW2 = "+92-322-9998877"
+
+PRACTICE_STEP7 = ("Bhai udhaar pe samaan chahiye: 40 kg chawal, 20 kg "
+                  "cheeni, 5 dozen anday. Payment kal kar dunga")
 
 ORDER_MAIN = "2 kg chawal, dedh dozen anday, aur wohi doodh jo pichli baar liya tha"
 FIXTURES = {
@@ -46,6 +52,38 @@ FIXTURES = {
          "ref_last": False}], "edits": [], "payment": "cash"},
     "Kal wale anday kharab niklay thay": {
         "intent": "complaint", "items": [], "edits": [], "payment": None},
+    # Practice-sequence fixtures (data/practice_messages.txt wording).
+    "2 dozen anday aur 1 kg cheeni": {"intent": "order", "items": [
+        {"raw": "anday", "quantity": 2, "unit": "dozen", "confidence": 0.95,
+         "ref_last": False},
+        {"raw": "cheeni", "quantity": 1, "unit": "kg", "confidence": 0.95,
+         "ref_last": False}], "edits": [], "payment": "cash"},
+    PRACTICE_STEP7: {"intent": "order", "items": [
+        {"raw": "chawal", "quantity": 40, "unit": "kg", "confidence": 0.95,
+         "ref_last": False},
+        {"raw": "cheeni", "quantity": 20, "unit": "kg", "confidence": 0.95,
+         "ref_last": False},
+        {"raw": "anday", "quantity": 5, "unit": "dozen", "confidence": 0.95,
+         "ref_last": False}], "edits": [], "payment": "credit"},
+    # Credit order whose first choice is out of stock (substitute path).
+    "1 pack olpers udhaar par": {"intent": "order", "items": [
+        {"raw": "olpers", "quantity": 1, "unit": "pack", "confidence": 0.9,
+         "ref_last": False}], "edits": [], "payment": "credit"},
+    # One item the model is unsure about (confidence below threshold).
+    "2 kg chawal aur kuch cheeni": {"intent": "order", "items": [
+        {"raw": "chawal", "quantity": 2, "unit": "kg", "confidence": 0.95,
+         "ref_last": False},
+        {"raw": "cheeni", "quantity": 1, "unit": "kg", "confidence": 0.4,
+         "ref_last": False}], "edits": [], "payment": "cash"},
+    # Whisper may transcribe the same order in Urdu script, and the
+    # extractor may pass quantities/units through as spoken strings.
+    "ڈیڑھ درجن انڈے اور ۲ کلو چاول": {
+        "intent": "order", "language": "ur", "items": [
+            {"raw": "انڈے", "quantity": "ڈیڑھ", "unit": "درجن",
+             "brand": None, "confidence": 0.93, "ref_last": False},
+            {"raw": "چاول", "quantity": "۲", "unit": "کلو",
+             "brand": None, "confidence": 0.93, "ref_last": False}],
+        "edits": [], "payment": "cash", "note": None},
 }
 
 
@@ -54,6 +92,10 @@ def fixture_extractor(text, hint=""):
         raise AssertionError("no fixture for: %r" % text)
     return FIXTURES[text], {"prompt_tokens": 120, "completion_tokens": 40,
                             "total_tokens": 160}
+
+
+def broken_extractor(text, hint=""):
+    raise RuntimeError("model service exploded")
 
 
 def fresh_store():
@@ -200,6 +242,220 @@ class FlowTest(unittest.TestCase):
         self.assertIn("INVOICE", text)
         self.assertIn("رسید", text)
         self.assertIn("TOTAL: Rs 640", text)
+
+
+class UrduScriptTest(unittest.TestCase):
+    """Whisper often returns Urdu script instead of Roman Urdu; the
+    deterministic layer must normalize it identically."""
+
+    def test_urdu_number_words(self):
+        self.assertEqual(parse_number("ڈیڑھ"), 1.5)
+        self.assertEqual(parse_number("ایک"), 1)
+        self.assertEqual(parse_number("دو"), 2)
+        self.assertEqual(parse_number("آدھا"), 0.5)
+        self.assertEqual(parse_number("بارہ"), 12)
+
+    def test_urdu_digits(self):
+        self.assertEqual(parse_number("۲"), 2)
+        self.assertEqual(parse_number("۱۰"), 10)
+        self.assertEqual(parse_number("۲٫۵"), 2.5)
+
+    def test_urdu_units(self):
+        self.assertEqual(normalize_quantity(2, "درجن", "dozen")["qty"], 2)
+        self.assertEqual(normalize_quantity(1, "پاؤ", "kg")["qty"], 0.25)
+        self.assertEqual(normalize_quantity(2, "کلو", "kg")["qty"], 2)
+        self.assertEqual(normalize_quantity(500, "گرام", "kg")["qty"], 0.5)
+
+    def test_urdu_string_quantity_and_piece_conflict(self):
+        out = normalize_quantity("ڈیڑھ", "درجن", "dozen")
+        self.assertEqual(out["qty"], 1.5)
+        out = normalize_quantity(2, "عدد", "dozen")
+        self.assertIn("unit_conflict", out["flags"])
+
+    def test_full_order_in_urdu_script(self):
+        store = fresh_store()
+        r = eng.process_message(
+            store, TARIQ, "ڈیڑھ درجن انڈے اور ۲ کلو چاول", now_ts=1000.0,
+            extractor=fixture_extractor)
+        self.assertEqual(r["kind"], "confirmed")
+        order = r["order"]
+        self.assertEqual({l["sku"] for l in order["lines"]},
+                         {"EGG-01", "RICE-01"})
+        # 1.5 dozen eggs @360 = 540; 2 kg rice @320 = 640
+        self.assertEqual(order["total"], 1180)
+
+
+class RegressionTest(unittest.TestCase):
+    """Regression tests for the QA-proven bugs (brain/QA_CHAT_CHECK.md)
+    and the Auditor additions (brain/CHAT_AUDIT.md)."""
+
+    def setUp(self):
+        self.store = fresh_store()
+
+    def send(self, phone, text, ts=1000.0, extractor=fixture_extractor):
+        return eng.process_message(self.store, phone, text, now_ts=ts,
+                                   extractor=extractor)
+
+    # Bug 1: natural-sentence yes resumes the parked substitute offer.
+    def test_natural_sentence_accept_completes_flagship(self):
+        r = self.send(TARIQ, ORDER_MAIN)
+        self.assertEqual(r["kind"], "substitute_offer")
+        r2 = self.send(TARIQ, "Han, Tarang hi laga dein", ts=1030.0)
+        self.assertEqual(r2["kind"], "confirmed")
+        self.assertEqual(r2["order"]["total"], 1450)
+
+    # Addition 5: Urdu-script yes resumes too.
+    def test_urdu_yes_resumes(self):
+        self.send(TARIQ, ORDER_MAIN)
+        r = self.send(TARIQ, "ہاں", ts=1030.0)
+        self.assertEqual(r["kind"], "confirmed")
+        self.assertEqual(r["order"]["total"], 1450)
+
+    # Bug 1: a natural NO declines the substitute, rest confirms.
+    def test_natural_no_declines_substitute(self):
+        self.send(TARIQ, ORDER_MAIN)
+        r = self.send(TARIQ, "Nahi, rehne dein", ts=1030.0)
+        self.assertEqual(r["kind"], "confirmed")
+        self.assertEqual(r["order"]["total"], 1180)  # rice + eggs only
+        self.assertNotIn("MILK-02", {l["sku"] for l in r["order"]["lines"]})
+        self.assertEqual(self.store["catalog"]["MILK-02"]["stock"], 24)
+
+    # Bug 2a: the substitute-resume path re-runs the credit gate. Tariq
+    # is within his limit when the offer is made; a second credit order
+    # (simulated by raising his balance) eats the headroom before he
+    # answers, so accepting must park the order, not confirm it.
+    def test_resume_reruns_credit_gate(self):
+        r = self.send(TARIQ, "1 pack olpers udhaar par")
+        self.assertEqual(r["kind"], "substitute_offer")
+        cust = self.store["customers"][eng.risk_module.normalize_phone(TARIQ)]
+        cust["credit_balance"] = 4900  # limit 5000; Tarang adds Rs 270
+        r2 = self.send(TARIQ, "ok", ts=1030.0)
+        self.assertEqual(r2["kind"], "over_limit")
+        self.assertEqual(r2["order"]["status"], "pending_owner")
+        self.assertEqual(self.store["catalog"]["MILK-02"]["stock"], 24)
+
+    # Bug 2a/2b: a new number's credit order whose first choice is out
+    # of stock still lands in the owner queue and cannot be confirmed
+    # without approval — and approval alone cannot confirm an
+    # out-of-stock order either.
+    def test_new_number_credit_with_substitute_goes_to_owner(self):
+        r = self.send(NEWNUM, "1 pack olpers udhaar par")
+        self.assertEqual(r["kind"], "owner_approval_pending")
+        self.assertEqual(r["order"]["status"], "pending_owner")
+        self.assertEqual(r["order"]["total"], 290)
+        q = [q for q in self.store["owner_queue"]
+             if q["type"] == "credit_approval"]
+        self.assertEqual(len(q), 1)
+        self.assertEqual(self.store["catalog"]["MILK-02"]["stock"], 24)
+        eng.owner_resolve(self.store, q[0]["id"], approve=True)
+        self.assertNotEqual(r["order"]["status"], "confirmed")
+        self.assertTrue(any(x["type"] == "out_of_stock"
+                            for x in self.store["owner_queue"]))
+
+    # Bug 2c: "chawal" is an exact alias of BOTH rices; an unknown
+    # customer with no history gets ONE clarifying question.
+    def test_unknown_customer_chawal_asks_one_question(self):
+        r = self.send(NEWNUM, "2 kg chawal")
+        self.assertEqual(r["kind"], "clarification")
+        self.assertIn("Basmati", r["reply"])
+        self.assertIn("Sella", r["reply"])
+        self.assertEqual(len(self.store["orders"]), 0)
+
+    # Bug 3: editing an UNCONFIRMED order changes lines only.
+    def test_edit_on_unconfirmed_order_leaves_stock_untouched(self):
+        r = self.send(TARIQ, ORDER_MAIN)
+        self.assertEqual(r["kind"], "substitute_offer")
+        r2 = self.send(TARIQ, "Make the rice 5 kg and remove the eggs",
+                       ts=1030.0)
+        self.assertEqual(r2["kind"], "edit_applied")
+        self.assertEqual(r2["order"]["total"], 1600)  # 5 kg rice only
+        self.assertEqual(self.store["catalog"]["RICE-01"]["stock"], 45)
+        self.assertEqual(self.store["catalog"]["EGG-01"]["stock"], 15)
+
+    # Addition 6: a low-confidence item triggers one question, no order.
+    def test_low_confidence_item_asks_one_question(self):
+        r = self.send(TARIQ, "2 kg chawal aur kuch cheeni")
+        self.assertEqual(r["kind"], "clarification")
+        self.assertIn("cheeni", r["reply"])
+        self.assertEqual(len(self.store["orders"]), 0)
+
+    # Addition 7: a broken extractor is held for the owner with a safe
+    # reply; nothing raises out of process_message.
+    def test_broken_extractor_held_for_owner(self):
+        r = self.send(TARIQ, "2 kg chawal", extractor=broken_extractor)
+        self.assertEqual(r["kind"], "extraction_failed")
+        self.assertIn("owner", r["reply"])
+        self.assertTrue(any(q["type"] == "extraction_failed"
+                            for q in self.store["owner_queue"]))
+        self.assertEqual(len(self.store["orders"]), 0)
+
+    # Addition 8: traces persist in the store with model names recorded.
+    def test_trace_persisted_with_model_names(self):
+        self.send(TARIQ, "2 kg chawal")
+        self.assertEqual(len(self.store["traces"]), 1)
+        self.assertEqual(self.store["traces"][0]["models"].get("extraction"),
+                         eng.extract_mod.EXTRACT_MODEL)
+
+
+class PracticeSequenceTest(unittest.TestCase):
+    """The brief's practice sequence (data/practice_messages.txt) run
+    end-to-end, 30 s spacing, deterministic fixture extractor — the
+    same method QA used. All 8 steps must pass."""
+
+    def setUp(self):
+        self.store = fresh_store()
+
+    def send(self, phone, text, step):
+        return eng.process_message(self.store, phone, text,
+                                   now_ts=1000.0 + 30.0 * step,
+                                   extractor=fixture_extractor)
+
+    def test_practice_sequence(self):
+        # 1. Tariq's order -> Tarang substitute offer (Rs 20 cheaper).
+        r = self.send(TARIQ, ORDER_MAIN, 1)
+        self.assertEqual(r["kind"], "substitute_offer")
+        self.assertIn("Rs 20 cheaper", r["reply"])
+        # 2. Natural-sentence accept -> confirmed at Rs 1,450.
+        r = self.send(TARIQ, "Han, Tarang hi laga dein", 2)
+        self.assertEqual(r["kind"], "confirmed")
+        self.assertEqual(r["order"]["total"], 1450)
+        # 3. Edit -> invoice v2 at Rs 1,870 (Bug 4 cascade check).
+        r = self.send(TARIQ, "Make the rice 5 kg and remove the eggs", 3)
+        self.assertEqual(r["kind"], "edit_applied")
+        self.assertEqual(r["order"]["version"], 2)
+        self.assertEqual(r["order"]["total"], 1870)
+        # 4. 500 kg sugar from a household -> "did you mean 5 kg?".
+        r = self.send(IMRAN, "500 kg cheeni bhej dein", 4)
+        self.assertEqual(r["kind"], "clarification")
+        self.assertIn("5 kg", r["reply"])
+        # 5. Bilal's order confirms at Rs 875.
+        r = self.send(BILAL, "2 dozen anday aur 1 kg cheeni", 5)
+        self.assertEqual(r["kind"], "confirmed")
+        self.assertEqual(r["order"]["total"], 875)
+        # 6. The same order 30 s later is a duplicate, not a 2nd order.
+        r = self.send(BILAL, "2 dozen anday aur 1 kg cheeni", 6)
+        self.assertEqual(r["kind"], "duplicate")
+        self.assertEqual(len([o for o in self.store["orders"]
+                              if o["phone"] == eng.risk_module.normalize_phone(BILAL)]), 1)
+        # 7. New number, big credit order -> owner approval, queued.
+        r = self.send(NEW2, PRACTICE_STEP7, 7)
+        self.assertEqual(r["kind"], "owner_approval_pending")
+        self.assertEqual(r["order"]["total"], 15100)
+        self.assertTrue(any(q["type"] == "credit_approval"
+                            for q in self.store["owner_queue"]))
+        # 8. Complaint -> routed to the owner, no order created.
+        before = len(self.store["orders"])
+        r = self.send(TARIQ, "Kal wale anday kharab niklay thay", 8)
+        self.assertEqual(r["kind"], "routed")
+        self.assertTrue(any(q["type"] == "complaint"
+                            for q in self.store["owner_queue"]))
+        self.assertEqual(len(self.store["orders"]), before)
+        # Final stock integrity (QA's corruption check, now clean).
+        cat = self.store["catalog"]
+        self.assertEqual(cat["RICE-01"]["stock"], 40)
+        self.assertEqual(cat["EGG-01"]["stock"], 13)
+        self.assertEqual(cat["MILK-02"]["stock"], 23)
+        self.assertEqual(cat["SUG-01"]["stock"], 119)
 
 
 if __name__ == "__main__":

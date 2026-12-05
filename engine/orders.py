@@ -5,6 +5,8 @@ Edits are allowed on new/confirmed orders and touch ONLY affected lines.
 An edit on a packed or delivered order is never applied silently: it is
 blocked and the owner is alerted (brief requirement).
 """
+import time
+
 from .pricing import price_line, order_total
 from .units import fmt_qty
 
@@ -18,7 +20,7 @@ def create_order(store, phone, lines, payment="cash", delivery="today"):
     order = {"id": oid, "phone": phone, "lines": lines,
              "total": order_total(lines), "status": "new", "version": 1,
              "payment": payment, "delivery": delivery,
-             "diffs": [], "pending": None}
+             "diffs": [], "pending": None, "ts": time.time()}
     store["orders"].append(order)
     return order
 
@@ -40,9 +42,14 @@ def latest_order_for(store, phone, statuses=None):
 def apply_edits(store, order, resolved_edits, catalog):
     """resolved_edits: list of dicts with action + sku (+qty/unit/value),
     already matched to SKUs by the engine. Returns (diffs, blocked_reason).
-    Stock is adjusted by the delta of each change."""
+    Stock is adjusted by the delta of each change ONLY when the order's
+    stock was actually deducted, i.e. the order is confirmed. Stock moves
+    at confirmation time, so editing an unconfirmed order (new /
+    needs_clarification / pending_owner) changes lines only — adjusting
+    stock there would invent or destroy inventory."""
     if order["status"] in BLOCKED:
         return [], "order_%s" % order["status"]
+    stock_deducted = order["status"] == "confirmed"
     diffs = []
     by_sku = {l["sku"]: l for l in order["lines"]}
     for e in resolved_edits:
@@ -59,7 +66,8 @@ def apply_edits(store, order, resolved_edits, catalog):
             continue
         if action == "remove" and sku in by_sku:
             line = by_sku.pop(sku)
-            item["stock"] = round(item.get("stock", 0) + line["qty"], 3)
+            if stock_deducted:
+                item["stock"] = round(item.get("stock", 0) + line["qty"], 3)
             order["lines"] = [l for l in order["lines"] if l["sku"] != sku]
             diffs.append({"type": "removed", "sku": sku, "name": line["name"],
                           "old_qty": line["qty"], "old_total": line["line_total"]})
@@ -67,7 +75,8 @@ def apply_edits(store, order, resolved_edits, catalog):
             line = by_sku[sku]
             new_qty = e["qty"]
             delta = new_qty - line["qty"]
-            item["stock"] = round(item.get("stock", 0) - delta, 3)
+            if stock_deducted:
+                item["stock"] = round(item.get("stock", 0) - delta, 3)
             new_line = price_line(item, new_qty)
             diffs.append({"type": "qty_changed", "sku": sku, "name": line["name"],
                           "old_qty": line["qty"], "new_qty": new_qty,
@@ -76,7 +85,8 @@ def apply_edits(store, order, resolved_edits, catalog):
             line.update(new_line)
         elif action == "add" and sku not in by_sku:
             new_line = price_line(item, e["qty"])
-            item["stock"] = round(item.get("stock", 0) - e["qty"], 3)
+            if stock_deducted:
+                item["stock"] = round(item.get("stock", 0) - e["qty"], 3)
             order["lines"].append(new_line)
             by_sku[sku] = new_line
             diffs.append({"type": "added", "sku": sku, "name": new_line["name"],
@@ -90,9 +100,10 @@ def apply_edits(store, order, resolved_edits, catalog):
 
 def _line_text(line, changed_skus=()):
     mark = " *" if line["sku"] in changed_skus else ""
-    return "%s x %s %s @ Rs %s = Rs %s%s" % (
+    bulk = " (bulk price)" if line.get("bulk_applied") else ""
+    return "%s x %s %s @ Rs %s%s = Rs %s%s" % (
         fmt_qty(line["qty"]), line["unit"], line["name"],
-        line["unit_price"], line["line_total"], mark)
+        line["unit_price"], bulk, line["line_total"], mark)
 
 
 def render_invoice(order, customer=None, lang="en"):
@@ -101,15 +112,26 @@ def render_invoice(order, customer=None, lang="en"):
     form of the highlighted v2 diff."""
     changed = {d["sku"] for d in order.get("diffs", []) if "sku" in d}
     name = (customer or {}).get("name", order["phone"])
+    date = None
+    if order.get("ts"):
+        date = time.strftime("%d %b %Y %H:%M", time.localtime(order["ts"]))
+    credit = None
+    if customer is not None and "credit_balance" in customer:
+        credit = "Rs %s of Rs %s limit" % (
+            customer.get("credit_balance", 0), customer.get("credit_limit", 0))
     out = []
     if lang in ("en", "both"):
         out.append("INVOICE %s (v%s) - Kiryana Store" % (order["id"], order["version"]))
         out.append("Customer: %s (%s)" % (name, order["phone"]))
+        if date:
+            out.append("Date: %s" % date)
         out.append("Status: %s | Payment: %s | Delivery: %s" % (
             order["status"], order.get("payment", "cash"), order.get("delivery", "today")))
         for l in order["lines"]:
             out.append("  " + _line_text(l, changed))
         out.append("TOTAL: Rs %s" % order["total"])
+        if credit:
+            out.append("Credit balance: %s" % credit)
         if order.get("diffs"):
             out.append("Changes in v%s:" % order["version"])
             for d in order["diffs"]:
@@ -117,9 +139,13 @@ def render_invoice(order, customer=None, lang="en"):
     if lang in ("ur", "both"):
         out.append("رسید %s (v%s) - کریانہ اسٹور" % (order["id"], order["version"]))
         out.append("گاہک: %s (%s)" % (name, order["phone"]))
+        if date:
+            out.append("تاریخ: %s" % date)
         for l in order["lines"]:
             out.append("  " + _line_text(l, changed))
         out.append("کل رقم: Rs %s" % order["total"])
+        if credit:
+            out.append("ادھار بیلنس: %s" % credit)
     return "\n".join(out)
 
 

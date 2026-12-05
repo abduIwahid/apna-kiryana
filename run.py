@@ -29,8 +29,11 @@ def load_state():
 
 
 def save_state(store):
-    with open(STATE, "w") as f:
+    # Atomic write: a crash mid-write must not corrupt state.json.
+    tmp = STATE + ".tmp"
+    with open(tmp, "w") as f:
         json.dump(store, f, indent=1, ensure_ascii=False)
+    os.replace(tmp, STATE)
 
 
 def show(result):
