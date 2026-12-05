@@ -6,6 +6,7 @@ Every price, stock, credit and risk decision below is plain code.
 Nothing about any specific catalog or customer is hardcoded: the store
 is built from data files the judges can swap.
 """
+import difflib
 import re
 import time
 
@@ -804,6 +805,23 @@ def process_audio(store, phone, audio_bytes, filename="note.ogg",
     return process_message(store, phone, text, trace=trace, **kw)
 
 
+def _photo_match(raw, store, hist):
+    """Catalog match for a name read from a PHOTO. Corrections, exact
+    and alias hits count, as does a strong fuzzy hit — but a weak
+    fuzzy hit does NOT: a photo of bananas must never be guessed into
+    eggs just because the strings are vaguely similar. Weak hits are
+    reported to the customer as not available instead."""
+    item, _c, how = cat_mod.match_item(raw, store["catalog"],
+                                       store["corrections"], hist)
+    if item is None or how in ("correction", "exact", "alias"):
+        return item
+    q = " ".join(str(raw).lower().split())
+    names = [item["name"], item["sku"]] + list(item.get("aliases", []))
+    best = max(difflib.SequenceMatcher(
+        None, q, " ".join(str(n).lower().split())).ratio() for n in names)
+    return item if best >= 0.8 else None
+
+
 def process_image(store, phone, image_bytes, reader=None, **kw):
     reader = reader or extract_mod.read_handwritten_list
     trace = Trace()
@@ -833,6 +851,61 @@ def process_image(store, phone, image_bytes, reader=None, **kw):
         result["trace"] = trace.to_dict()
         _persist_trace(store, result)
         return result
+    # Multi-product photos: the vision text may name several products.
+    # Split them into catalog matches and misses BEFORE the order
+    # pipeline, so one unknown product can never block the others,
+    # and every miss is named to the customer as not available —
+    # never silently dropped, never invented into the order.
+    phone_n = risk.normalize_phone(phone)
+    customer = mem_mod.get_customer(store["customers"], phone_n)
+    extractor = kw.pop("extractor", None) or extract_mod.extract_message
+    try:
+        ext, usage = extractor(text, _context_hint(store, customer))
+    except Exception:
+        ext = None
+    if ext is not None and ext.get("items"):
+        hist = mem_mod.history_skus(customer)
+        matched, unavailable, seen_miss = [], [], set()
+        for raw_item in ext["items"]:
+            raw = (raw_item.get("raw") or "").strip()
+            item = _photo_match(raw, store, hist)
+            if item is None:
+                miss_key = " ".join(raw.lower().split())
+                if raw and miss_key not in seen_miss:
+                    seen_miss.add(miss_key)
+                    unavailable.append(raw)
+            else:
+                matched.append(raw_item)
+        if unavailable:
+            trace.flag("photo_items_unavailable", ", ".join(unavailable))
+            note = ("\nPlease note: %s %s not available at our shop."
+                    % (", ".join(unavailable),
+                       "is" if len(unavailable) == 1 else "are"))
+            if not matched:
+                result = _blank_result()
+                result.update(kind="clarification", reply=(
+                    "I looked at your photo." + note +
+                    " Is there anything else you would like?"))
+                result["trace"] = trace.to_dict()
+                _persist_trace(store, result)
+                return result
+            filtered = dict(ext, items=matched)
+
+            def _stub(_text, _hint, _ext=filtered, _usage=usage):
+                return _ext, _usage
+
+            result = process_message(store, phone, text, extractor=_stub,
+                                     trace=trace, **kw)
+            if result.get("reply"):
+                result["reply"] = result["reply"] + note
+            return result
+        # Everything recognised: run the pipeline on this extraction
+        # directly instead of paying for a second identical call.
+        def _stub_all(_text, _hint, _ext=ext, _usage=usage):
+            return _ext, _usage
+
+        return process_message(store, phone, text, extractor=_stub_all,
+                               trace=trace, **kw)
     return process_message(store, phone, text, trace=trace, **kw)
 
 

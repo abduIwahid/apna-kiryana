@@ -162,13 +162,18 @@ def read_handwritten_list(image_bytes, mime="image/jpeg", key=None):
                                  "If it is a handwritten shopping list, "
                                  "transcribe it exactly, one item per line, "
                                  "keeping the original language and "
-                                 "quantities. If it instead shows a product "
-                                 "or its packaging, reply with only the "
-                                 "product name and brand you can see (for "
+                                 "quantities. If it instead shows products "
+                                 "or their packaging (not a handwritten "
+                                 "list), list EVERY distinct product you "
+                                 "can see, one product per line, with the "
+                                 "brand and product name as visible (for "
                                  "example: Super Kernel Basmati rice). If "
-                                 "it shows neither a list nor any shop "
-                                 "product, reply with exactly: NO PRODUCT "
-                                 "FOUND"},
+                                 "a quantity is written or printed next "
+                                 "to a product, include it on that same "
+                                 "line. Do not leave out any visible "
+                                 "product. If it shows neither a list nor "
+                                 "any shop product, reply with exactly: "
+                                 "NO PRODUCT FOUND"},
         {"type": "image_url",
          "image_url": {"url": "data:%s;base64,%s" % (mime, b64)}}]}]
     text, usage = _chat(messages, key, model=VISION_MODEL)
