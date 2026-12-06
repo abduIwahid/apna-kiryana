@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-06 — Counter Billing LIVE
+
+- Shipped in commit `1e7ffe61` (29 files); Vercel production
+  deployment READY. Verified live end to end: a seeded-barcode
+  counter sale (Rs 580, Rs 420 change) moved MILK-02 stock 24 → 23
+  and SUG-01 120 → 118 and wrote the ledger row with
+  `channel: "counter"`; sale_id idempotency and the customer-role
+  refusal also verified on production (12/12 live checks, 27/27
+  local browser checks, 63/63 engine tests).
+
 ## 2026-12-06 — Counter Billing mode (ADR-R2-016)
 
 - Added the Counter Billing feature note and design decisions in
