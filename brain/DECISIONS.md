@@ -100,6 +100,20 @@ Urdu unit words (درجن, پاؤ, کلو, عدد) and Urdu catalog aliases
 (چاول, چینی, انڈے, دودھ). Covered by tests, including a full
 Urdu-script order end to end.
 
+## ADR-R2-016 — Counter Billing inside the same engine and store (Wadi, 6 Dec 2026)
+On Wadi's order ("kro"), the barcode-billing idea from saved
+reference #308 (@aiexposd's "mall wali machine") is added as a
+Counter Billing mode in the owner dashboard, not as a standalone
+app. One catalog (now with an optional `barcode` per item), one
+stock, one customer memory and one ledger serve both channels;
+counter completions are recorded with `channel: "counter"`. The
+engine quotes and completes every counter sale with the existing
+pricing rules (bulk included); loose goods are added by quantity
+or by rupee amount. Payment is cash with computed change, or a QR
+encoding the owner's own Raast/JazzCash/Easypaisa payment ID and
+the exact total from settings — honestly labelled, never a fake
+bank integration. Full design: `brain/COUNTER_BILLING.md`.
+
 ## ADR-R2-015 — Frontend: 3D landing, clean 2D app pages
 Approved in principle by Wadi (5 Dec, after the shop-entrance
 GIF previews): the site splits into two tiers in this repo.

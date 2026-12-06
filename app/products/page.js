@@ -62,7 +62,7 @@ export default function ProductsPage() {
             <article key={sku} className="prod rv" onClick={() => setSel(sku)}>
               <div className="art" dangerouslySetInnerHTML={{ __html: artFor(it) }}></div>
               <h3>{it.name}</h3>
-              <div className="sku">{sku} · Sold by the {it.unit}</div>
+              <div className="sku">{sku} · Sold by the {it.unit}{it.barcode ? ' · Barcode ' + it.barcode : ''}</div>
               <div className="pricerow"><b>{rs(it.price)}</b><span>per {it.unit}</span></div>
               {it.bulk
                 ? <span className="bulk">Bulk · {it.bulk.min_qty}+ {it.unit}: {rs(it.bulk.price)}/{it.unit}</span>
@@ -84,7 +84,7 @@ export default function ProductsPage() {
         <section className="detail rv in">
           <div>
             <h2>{selItem.name}</h2>
-            <p className="dsub">SKU {sel} · Sold by the {selItem.unit} · Category: {selItem.category}</p>
+            <p className="dsub">SKU {sel} · Sold by the {selItem.unit} · Category: {selItem.category}{selItem.barcode ? ' · Barcode: ' + selItem.barcode : ' · No barcode yet (the counter registers it on first scan)'}</p>
             <div className="dgrid">
               <div className="dfact"><label>Price today</label><b>{rs(selItem.price)} / {selItem.unit}</b><small>Checked before every order</small></div>
               <div className="dfact"><label>Bulk price</label>

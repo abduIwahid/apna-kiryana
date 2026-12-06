@@ -13,6 +13,18 @@ customers is hardcoded: the store is built from `data/catalog.json`,
 - `process_image(store, phone, image_bytes, reader=None)` (vision OCR, then extraction)
 - `owner_resolve(store, queue_id, approve=True)` — one-tap owner decisions;
   approving a `credit_approval` confirms the parked order.
+- Counter Billing (ADR-R2-016, `engine/counter.py`):
+  `counter.find_by_barcode(store, barcode)`,
+  `counter.register_barcode_product(store, barcode, name, price, unit, stock=0)`,
+  `counter.quote_counter_sale(store, raw_lines) -> {lines, total, stock_warnings}`,
+  and `complete_counter_sale(store, raw_lines, phone=None, payment="cash"|"qr",
+  cash_tendered=None, sale_id=None)` — validates the whole bill and its
+  stock before mutating, then confirms through the shared path (stock
+  deducted, ledger row with `channel: "counter"`, known customer's
+  memory updated). Raw lines are `{sku|barcode, qty, unit}` or
+  `{sku|barcode, amount}` for loose goods sold by rupee amount;
+  duplicate SKUs merge before pricing so bulk rules see full quantity.
+  Catalog items may carry an optional `barcode` string.
 - `apply_correction(store, raw_term, sku) -> bool` — owner correction that
   persists into all future matching.
 - `daily_summary(store) -> {orders, revenue, credit_outstanding, open_owner_items}`

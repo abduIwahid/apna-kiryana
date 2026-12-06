@@ -1,0 +1,63 @@
+/* Counter Billing (ADR-R2-016). House palette and type, shared with
+   the dashboard: deep green, cream, paper cards, amber accents. */
+.countermain{max-width:1240px;margin:0 auto;padding:26px 22px 40px;}
+.countermain .pagehead{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;}
+.countermain .pagehead .sp{flex:1;}
+.countergrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:22px;align-items:start;}
+.colstack{display:flex;flex-direction:column;gap:22px;min-width:0;}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 10px 30px rgba(34,48,31,.08);min-width:0;transition:box-shadow .35s var(--ease);}
+.panel.flash{box-shadow:0 0 0 4px rgba(30,122,70,.35),0 10px 30px rgba(34,48,31,.08);}
+.cardhead{display:flex;align-items:center;gap:9px;margin-bottom:13px;}
+.cardhead h3{font-size:15.5px;font-weight:800;color:var(--g900);}
+.cardhead .sp{flex:1;}
+.note{font-size:13px;color:var(--muted);font-weight:600;line-height:1.5;margin-top:8px;}
+.camerabox{position:relative;border:1.5px dashed var(--line);border-radius:14px;background:#F4EDDA;min-height:180px;display:flex;align-items:center;justify-content:center;overflow:hidden;}
+.camerabox video{width:100%;height:100%;max-height:300px;object-fit:cover;display:none;}
+.camerabox video.on{display:block;}
+.camplaceholder{font-size:13.5px;font-weight:600;color:var(--muted);text-align:center;padding:24px;line-height:1.5;}
+.manualrow{display:flex;gap:9px;margin-top:14px;}
+.manualrow input{flex:1;background:#F4EDDA;border:1.5px solid transparent;border-radius:11px;padding:12px 14px;font-size:14px;font-family:inherit;font-weight:600;color:var(--ink);outline:none;min-height:48px;min-width:0;}
+.manualrow input:focus{border-color:var(--g600);background:#FFFDF6;box-shadow:0 0 0 4px rgba(30,122,70,.10);}
+.scanmsg{margin-top:12px;font-size:13.5px;font-weight:700;color:var(--g700);background:var(--green-tint);border-radius:10px;padding:10px 13px;}
+.regpanel{border-color:#F0DCAE;background:#FFF9EA;}
+.reggrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;}
+.reggrid label,.loosegrid label,.paygrid label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--g800);}
+.reggrid input,.reggrid select,.loosegrid input,.loosegrid select,.paygrid input,.paygrid select{font-family:inherit;font-size:14px;font-weight:600;color:var(--ink);background:#fff;border:1.5px solid var(--line);border-radius:11px;padding:11px 12px;min-height:48px;outline:none;text-transform:none;letter-spacing:normal;}
+.reggrid input:focus,.reggrid select:focus,.loosegrid input:focus,.loosegrid select:focus,.paygrid input:focus,.paygrid select:focus{border-color:var(--g700);box-shadow:0 0 0 4px rgba(30,122,70,.13);}
+.regbtns{display:flex;gap:9px;margin-top:14px;flex-wrap:wrap;}
+.loosegrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;}
+.billpanel{position:sticky;top:96px;}
+.billrow{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px dashed #F0E8D2;flex-wrap:wrap;}
+.billrow:last-of-type{border-bottom:none;}
+.bmain{flex:1 1 170px;min-width:0;}
+.bmain b{font-size:14.5px;font-weight:800;display:block;}
+.bmain span{font-size:12.5px;color:var(--muted);font-weight:600;}
+.qtybox{display:flex;align-items:center;gap:6px;}
+.qtybox input{width:84px;font-family:inherit;font-size:14px;font-weight:700;color:var(--ink);background:#F4EDDA;border:1.5px solid transparent;border-radius:10px;padding:10px;min-height:44px;outline:none;}
+.qtybox input:focus{border-color:var(--g600);background:#FFFDF6;}
+.qtybox span{font-size:12.5px;font-weight:700;color:var(--muted);}
+.btotal{font-size:15px;font-weight:800;color:var(--g800);min-width:76px;text-align:right;}
+.removebtn{color:var(--red);}
+.warnline{margin-top:12px;font-size:13px;font-weight:700;color:var(--red);background:var(--red-tint);border-radius:10px;padding:10px 13px;line-height:1.5;}
+.changenote{font-size:13.5px;font-weight:700;color:var(--g700);background:var(--green-tint);border-radius:10px;padding:10px 13px;}
+.totalrow2{display:flex;align-items:center;justify-content:space-between;padding-top:14px;margin-top:6px;border-top:1.5px solid var(--line);}
+.totalrow2 span{font-size:13px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--muted);}
+.totalrow2 b{font-size:26px;font-weight:800;color:var(--g800);}
+.paygrid{display:flex;flex-direction:column;gap:12px;margin-top:16px;}
+.qrbox{display:flex;flex-direction:column;align-items:center;gap:4px;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:16px;text-align:center;}
+.qrbox img{border-radius:8px;}
+.checkrow{flex-direction:row !important;align-items:center;gap:10px !important;text-transform:none !important;letter-spacing:normal !important;font-size:13.5px !important;color:var(--ink) !important;cursor:pointer;}
+.checkrow input{width:20px;height:20px;min-height:20px !important;accent-color:var(--g700);}
+.completebtn{width:100%;margin-top:16px;font-size:15px;}
+.donecard{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 10px 30px rgba(34,48,31,.08);max-width:640px;}
+.donecard h3{font-size:19px;font-weight:800;color:var(--g900);}
+.donemsg{font-size:13.5px;font-weight:600;color:var(--muted);margin-top:8px;line-height:1.55;}
+@media(max-width:960px){
+  .countergrid{grid-template-columns:1fr;}
+  .billpanel{position:static;}
+}
+@media(max-width:560px){
+  .countermain{padding:18px 12px 30px;}
+  .reggrid,.loosegrid{grid-template-columns:1fr;}
+  .btotal{min-width:0;}
+}

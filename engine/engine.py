@@ -11,6 +11,7 @@ import re
 import time
 
 from . import catalog as cat_mod
+from . import counter as counter_mod
 from . import extract as extract_mod
 from . import memory as mem_mod
 from . import orders as ord_mod
@@ -21,6 +22,7 @@ from .units import normalize_quantity, fmt_qty, parse_number, UNIT_MAP
 
 # public aliases for API/tests binding
 catalog = cat_mod
+counter = counter_mod
 orders = ord_mod
 pricing_module = pricing
 memory = mem_mod
@@ -152,6 +154,7 @@ def new_store(catalog_data, customers_data, rules):
         "traces": [],
         "counters": {"order": 0, "queue": 0},
         "pending": {},
+        "settings": {"payment_provider": "Raast", "payment_handle": ""},
     }
 
 
@@ -308,6 +311,7 @@ def _confirm_order(store, order, customer, trace):
     store["ledger"].append({"ts": time.time(), "phone": order["phone"],
                             "order_id": order["id"], "total": order["total"],
                             "payment": order.get("payment", "cash"),
+                            "channel": order.get("channel", "whatsapp"),
                             "credit_added": credit_added})
     if customer is not None and order["lines"]:
         # Memory is only replaced by a real order with lines — an
@@ -1114,6 +1118,98 @@ def apply_correction(store, raw_term, sku):
         store["corrections"][" ".join(raw_term.lower().split())] = sku
         return True
     return False
+
+
+def complete_counter_sale(store, raw_lines, phone=None, payment="cash",
+                          cash_tendered=None, sale_id=None, trace=None):
+    """Complete one counter sale (ADR-R2-016). Validates every line
+    and the stock for the whole bill BEFORE mutating anything, then
+    confirms through the shared _confirm_order path: stock deducted,
+    ledger written with channel "counter", and a known customer's
+    memory updated exactly as for a WhatsApp order. A repeated
+    sale_id returns the original order without deducting twice.
+    Failures come back as kind "error" with a plain reason; the
+    store is left untouched."""
+    trace = trace or Trace()
+    result = _blank_result()
+    if sale_id:
+        for existing in store["orders"]:
+            if existing.get("counter_sale_id") == sale_id:
+                result.update(kind="counter_sale_completed", order=existing,
+                              duplicate_sale=True,
+                              reply=ord_mod.render_invoice(
+                                  existing, mem_mod.get_customer(
+                                      store["customers"], existing["phone"]),
+                                  "en"))
+                result["trace"] = trace.to_dict()
+                return result
+    payment = str(payment or "cash").strip().lower()
+    if payment not in ("cash", "qr"):
+        result.update(kind="error", reply="Payment must be cash or QR.")
+        result["trace"] = trace.to_dict()
+        return result
+    try:
+        priced = counter_mod.prepare_counter_lines(store, raw_lines)
+    except ValueError as e:
+        result.update(kind="error", reply=str(e))
+        result["trace"] = trace.to_dict()
+        return result
+    for line in priced:
+        item = store["catalog"][line["sku"]]
+        if line["qty"] > item.get("stock", 0):
+            result.update(kind="error", reply=(
+                "Only %s %s of %s in stock, so this sale cannot be "
+                "completed." % (fmt_qty(item.get("stock", 0)),
+                                item["unit"], item["name"])))
+            result["trace"] = trace.to_dict()
+            return result
+    total = pricing.order_total(priced)
+    tendered = None
+    change = None
+    if payment == "cash" and cash_tendered is not None:
+        try:
+            tendered = float(cash_tendered)
+        except (TypeError, ValueError):
+            result.update(kind="error",
+                          reply="The cash received amount is not a number.")
+            result["trace"] = trace.to_dict()
+            return result
+        if tendered < total:
+            result.update(kind="error", reply=(
+                "Cash received (Rs %s) is less than the total (Rs %s)."
+                % (fmt_qty(tendered), fmt_qty(total))))
+            result["trace"] = trace.to_dict()
+            return result
+        change = round(tendered - total, 2)
+        if tendered == int(tendered):
+            tendered = int(tendered)
+        if change == int(change):
+            change = int(change)
+    phone_n = risk.normalize_phone(phone) if phone else "counter"
+    customer = mem_mod.get_customer(store["customers"], phone_n) \
+        if phone else None
+    queue_before = len(store["owner_queue"])
+    order = ord_mod.create_order(store, phone_n, priced, payment=payment,
+                                 delivery="counter")
+    order["channel"] = "counter"
+    if sale_id:
+        order["counter_sale_id"] = sale_id
+    if tendered is not None:
+        order["cash_tendered"] = tendered
+        order["change_due"] = change
+    _confirm_order(store, order, customer, trace)
+    trace.step("counter_sale_completed", order["id"])
+    reply = ord_mod.render_invoice(order, customer, "en")
+    if payment == "cash" and tendered is not None:
+        reply += "\nCash received: Rs %s | Change: Rs %s" % (
+            fmt_qty(tendered), fmt_qty(change))
+    if payment == "qr":
+        reply += "\nPayment: QR (shop payment ID)"
+    result.update(kind="counter_sale_completed", order=order, reply=reply,
+                  owner_items=store["owner_queue"][queue_before:])
+    result["trace"] = trace.to_dict()
+    _persist_trace(store, result)
+    return result
 
 
 def daily_summary(store):

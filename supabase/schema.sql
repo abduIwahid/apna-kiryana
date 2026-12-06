@@ -24,8 +24,15 @@ create table if not exists public.items (
   bulk_threshold int,
   bulk_price int,
   stock numeric not null default 0,
-  category text
+  category text,
+  barcode text unique
 );
+
+-- Counter Billing (ADR-R2-016): barcode column for databases created
+-- before it existed. Safe to re-run.
+alter table public.items add column if not exists barcode text;
+create unique index if not exists items_barcode_key
+  on public.items (barcode) where barcode is not null;
 
 create table if not exists public.customers (
   phone text primary key,

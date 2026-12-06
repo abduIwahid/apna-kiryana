@@ -2,8 +2,9 @@
 import './profile.css';
 import { useEffect, useState } from 'react';
 import { initReveals } from '../../lib/reveal.js';
+import { apiCall, ensureStore, loadLocalStore } from '../../lib/store.js';
 
-const DEFAULTS = { shop: 'Apna Kiryana', owner: 'Abdul Wahid', city: 'Attock', phone: '+92 300 1234567', hours: '8 AM to 10 PM' };
+const DEFAULTS = { shop: 'Apna Kiryana', owner: 'Abdul Wahid', city: 'Attock', phone: '+92 300 1234567', hours: '8 AM to 10 PM', payProvider: 'Raast', payHandle: '' };
 const initials = (n) => (n || '?').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
 const CONNECTIONS = [
@@ -21,13 +22,25 @@ export default function ProfilePage() {
       const raw = localStorage.getItem('ak-shop');
       if (raw) setForm({ ...DEFAULTS, ...JSON.parse(raw) });
     } catch (e) { /* defaults stand */ }
+    // The counter reads the payment ID from the shared store settings;
+    // if the owner saved one there, it wins over the local copy.
+    ensureStore().then((s) => {
+      if (s && s.settings && (s.settings.payment_handle || s.settings.payment_provider)) {
+        setForm((f) => ({ ...f, payProvider: s.settings.payment_provider || f.payProvider, payHandle: s.settings.payment_handle || f.payHandle }));
+      }
+    }).catch(() => {});
     initReveals();
   }, []);
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
-  const save = () => {
+  const save = async () => {
     try { localStorage.setItem('ak-shop', JSON.stringify(form)); } catch (e) { /* storage unavailable */ }
+    // Persist the payment ID into the shared store settings so the
+    // Counter Billing QR uses the same value everywhere.
+    try {
+      await apiCall({ action: 'settings_update', store: loadLocalStore(), payment_provider: form.payProvider, payment_handle: form.payHandle });
+    } catch (e) { /* the local copy above still stands */ }
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
   };
@@ -84,6 +97,15 @@ export default function ProfilePage() {
             <div className="srow"><label>City</label><div className="inp"><input value={form.city} onChange={set('city')} /></div></div>
             <div className="srow"><label>Shop hours</label><div className="inp"><input value={form.hours} onChange={set('hours')} /></div></div>
             <div className="srow"><label>WhatsApp number</label><div className="inp"><input value={form.phone} onChange={set('phone')} /></div></div>
+            <div className="srow"><label>Payment provider</label><div className="inp">
+              <select value={form.payProvider} onChange={set('payProvider')} style={{ border: 'none', background: 'transparent', font: 'inherit', color: 'var(--ink)', outline: 'none', flex: 1, minWidth: 0 }}>
+                <option value="Raast">Raast</option>
+                <option value="JazzCash">JazzCash</option>
+                <option value="Easypaisa">Easypaisa</option>
+              </select>
+            </div></div>
+            <div className="srow"><label>Payment ID</label><div className="inp"><input value={form.payHandle} onChange={set('payHandle')} placeholder="e.g. 0300 1234567 or your Raast IBAN" /></div></div>
+            <p className="micro" style={{ marginTop: 10 }}>This is your shop payment ID for Counter Billing. The counter puts it in a QR with the exact bill amount so the customer can pay you directly. It is your payment ID shown as text in the code, not a bank connection, and no money moves through Apna Kiryana.</p>
           </section>
 
           <section className="sec rv">

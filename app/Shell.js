@@ -13,6 +13,7 @@ export const LogoMark = ({ size = 26 }) => (
 
 const LINKS = [
   { href: '/dashboard', label: 'Dashboard' },
+  { href: '/counter', label: 'Counter' },
   { href: '/chat', label: 'Chat' },
   { href: '/customers', label: 'Customers' },
   { href: '/products', label: 'Products' },

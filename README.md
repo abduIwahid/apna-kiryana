@@ -43,6 +43,13 @@ decision that involves money.
   summary, a one-tap decision queue, and exports: PDF invoice
   (English / Urdu), WhatsApp confirmation, updated stock sheet, and
   the daily sales and credit ledger.
+- **Counter Billing** (added 6 Dec 2026, ADR-R2-016) — a walk-in
+  billing mode in the dashboard: camera barcode scanning (with
+  first-scan product registration), loose goods by weight or rupee
+  amount, cash change, an exact-total payment QR from the owner's
+  own Raast/JazzCash/Easypaisa payment ID, and the same receipt.
+  Counter sales deduct the same stock and land in the same ledger
+  (marked `channel: "counter"`) as WhatsApp orders.
 
 ## The design law
 
