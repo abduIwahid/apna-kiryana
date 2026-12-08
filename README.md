@@ -1,4 +1,6 @@
-# HackSphere 2026 — Round 02
+# Apna Kiryana
+
+WhatsApp ordering for kiryana & wholesale stores — built at HackSphere '26 Round 02 (COMSATS Attock), placed 10th.
 
 **Team AXIONS** — Abdul Wahid (team lead) and Abdul Moiz
 GDG On Campus · COMSATS University Islamabad, Attock Campus
